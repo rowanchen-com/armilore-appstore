@@ -13,7 +13,7 @@ lifecycle:
   verify: running
   rollback: automatic
 homepage: "https://www.php.net/"
-description: {"zh-CN":"管理 PHP-FPM 版本和扩展。可独立安装多个版本，也可使用已有的系统服务。","zh-TW":"管理 PHP-FPM 版本與擴充套件。可獨立安裝多個版本，也能使用既有系統服務。","en":"Manage PHP-FPM and extensions. Install independent versions or use existing system services."}
+description: {"zh-CN":"管理 PHP-FPM 与扩展，支持多版本共存。","zh-TW":"管理 PHP-FPM 與擴充套件，支援多版本並存。","en":"Manage parallel PHP-FPM versions and extensions."}
 capabilities: [runtime.fastcgi]
 workbench:
   service_units: ["armilore-php${VERSION}-fpm"]
@@ -88,26 +88,24 @@ actions:
       - key: profile
         label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
         type: select
-        options: [keep, standard, extended]
-        default: keep
+        options: [standard, extended]
+        default: standard
         required: true
         display:
-          keep: {"zh-CN":"沿用当前模块组合","zh-TW":"沿用目前模組組合","en":"Keep current modules"}
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
         hint: {"zh-CN":"扩展组合包含 AVIF, LiteSpeed, systemd","zh-TW":"擴充組合包含 AVIF, LiteSpeed, systemd","en":"Extended modules include AVIF, LiteSpeed, systemd"}
       - key: version
-        label: {"zh-CN":"PHP 版本线","zh-TW":"PHP 版本線","en":"PHP Series"}
+        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP version"}
         type: select
         choices: catalog/versions
         required: true
-        hint: {"zh-CN":"独立解压至 /opt/armilore/server/php/<版本>/，支持多版本并存，安装扩展时按需下载官方 PIE。","zh-TW":"獨立解壓至 /opt/armilore/server/php/<版本>/，支援多版本並存，安裝擴充時按需下載官方 PIE。","en":"Installs standalone under /opt/armilore/server/php/<version>/ and downloads PIE when extensions are requested."}
       - key: extensions
-        label: {"zh-CN":"初始 PIE 扩展（vendor/package，逗号分隔，可选）","zh-TW":"初始 PIE 擴充套件（vendor/package，逗號分隔，選填）","en":"Initial PIE extensions (vendor/package, comma separated, optional)"}
+        label: {"zh-CN":"初始 PIE 扩展","zh-TW":"初始 PIE 擴充套件","en":"Initial PIE extensions"}
         type: text
         default: ""
         pattern: "([a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?)*)?"
-        hint: {"zh-CN":"预编译包已内置 opcache/pdo_mysql/pdo_pgsql/gd/intl/mbstring/curl/zip/bcmath/openssl/sodium 等核心扩展；可按需追加如 phpredis/phpredis,apcu/apcu。","zh-TW":"預編譯套件已內建常用核心擴充；可按需追加如 phpredis/phpredis,apcu/apcu。","en":"Core extensions (opcache, pdo_mysql, gd, intl, mbstring, curl, zip, sodium, etc.) are pre-bundled; add extras via PIE e.g. phpredis/phpredis,apcu/apcu."}
+        hint: {"zh-CN":"可选，多个扩展用逗号分隔，例如 phpredis/phpredis,apcu/apcu。","zh-TW":"選填，多個擴充請用逗號分隔，例如 phpredis/phpredis,apcu/apcu。","en":"Optional, comma-separated packages such as phpredis/phpredis,apcu/apcu."}
   - id: add
     retryfield: extensions
     resource: version
@@ -306,126 +304,3 @@ actions:
         label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
         type: text
         required: true
-alternatives:
-  - deployment: system
-    workbench:
-      service_units: ["php${VERSION}-fpm"]
-      process_names: ["php-fpm*"]
-      config_path: /etc/php/${VERSION}/fpm/php.ini
-      secondary_config_path: /etc/php/${VERSION}/fpm/pool.d/www.conf
-      secondary_label: pool.d/www.conf
-      log_path: /var/log/php${VERSION}-fpm.log
-      tune_fields:
-        - { key: short_open_tag, directive: short_open_tag, format: php_ini }
-        - { key: date_timezone, directive: date.timezone, format: php_ini }
-        - { key: display_errors, directive: display_errors, format: php_ini }
-        - { key: error_reporting, directive: error_reporting, format: php_ini }
-        - { key: disable_functions, directive: disable_functions, format: php_ini }
-        - { key: upload_max_filesize, directive: upload_max_filesize, format: php_ini }
-        - { key: post_max_size, directive: post_max_size, format: php_ini }
-        - { key: max_file_uploads, directive: max_file_uploads, format: php_ini }
-        - { key: memory_limit, directive: memory_limit, format: php_ini }
-        - { key: max_execution_time, directive: max_execution_time, format: php_ini }
-        - { key: max_input_time, directive: max_input_time, format: php_ini }
-        - { key: max_input_vars, directive: max_input_vars, format: php_ini }
-        - { key: opcache_memory_consumption, directive: opcache.memory_consumption, format: php_ini }
-        - { key: opcache_interned_strings_buffer, directive: opcache.interned_strings_buffer, format: php_ini }
-        - { key: opcache_max_accelerated_files, directive: opcache.max_accelerated_files, format: php_ini }
-        - { key: opcache_revalidate_freq, directive: opcache.revalidate_freq, format: php_ini }
-        - { key: opcache_jit, directive: opcache.jit, format: php_ini }
-        - { key: opcache_jit_buffer_size, directive: opcache.jit_buffer_size, format: php_ini }
-        - { key: session_save_handler, directive: session.save_handler, format: php_ini }
-        - { key: session_save_path, directive: session.save_path, format: php_ini }
-        - { key: session_gc_maxlifetime, directive: session.gc_maxlifetime, format: php_ini }
-        - { key: pm, directive: pm, format: php_ini, target: secondary }
-        - { key: pm_max_children, directive: pm.max_children, format: php_ini, target: secondary }
-        - { key: pm_start_servers, directive: pm.start_servers, format: php_ini, target: secondary }
-        - { key: pm_min_spare_servers, directive: pm.min_spare_servers, format: php_ini, target: secondary }
-        - { key: pm_max_spare_servers, directive: pm.max_spare_servers, format: php_ini, target: secondary }
-    compatibility:
-      min_panel: "0.0.1"
-      os: [linux]
-      architectures: [amd64, arm64]
-      distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
-    lifecycle:
-      verify: running
-      rollback: none
-    description: {"zh-CN":"识别 系统原生 PHP-FPM（apt / dnf） 服务及标准套接字，可接入已有运行环境。","zh-TW":"識別 系統原生 PHP-FPM（apt / dnf） 服務及標準通訊端，接入既有執行環境。","en":"Use existing PHP-FPM services and standard sockets from supported apt/dnf Linux distributions."}
-    inventory:
-      columns:
-        - key: version
-          label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        - key: socket
-          label: {"zh-CN":"FPM 套接字","zh-TW":"FPM 套接字","en":"FPM Socket"}
-        - key: modules
-          label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Modules"}
-        - key: status
-          label: {"zh-CN":"状态","zh-TW":"狀態","en":"Status"}
-      actions: [test, modules, start, restart, reload, logs]
-      create: []
-    actions:
-      - id: install
-        label: {"zh-CN":"安装系统默认 PHP-FPM","zh-TW":"安裝系統預設 PHP-FPM","en":"Install distribution PHP-FPM"}
-      - id: versions
-        label: {"zh-CN":"发行版版本","zh-TW":"發行版版本","en":"Distribution versions"}
-      - id: test
-        resource: version
-        label: {"zh-CN":"校验 FPM 配置","zh-TW":"校驗 FPM 設定","en":"Test FPM Config"}
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"
-      - id: modules
-        resource: version
-        label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Loaded Modules"}
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"
-      - id: start
-        resource: version
-        label: {"zh-CN":"启动 FPM","zh-TW":"啟動 FPM","en":"Start FPM"}
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"
-      - id: restart
-        resource: version
-        label: {"zh-CN":"重启 FPM","zh-TW":"重啟 FPM","en":"Restart FPM"}
-        destructive: true
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"
-      - id: reload
-        resource: version
-        label: {"zh-CN":"平滑重载 FPM","zh-TW":"平滑重載 FPM","en":"Reload FPM"}
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"
-      - id: logs
-        resource: version
-        label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Service logs"}
-        fields:
-          - key: version
-            choices: runtime.fastcgi/version
-            label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-            type: text
-            required: true
-            pattern: "[0-9]+\\.[0-9]+"

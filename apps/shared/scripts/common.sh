@@ -80,16 +80,6 @@ armilore_pkg_family() {
     fi
 }
 
-armilore_web_group() {
-    if getent group www-data >/dev/null 2>&1; then
-        echo "www-data"
-    elif getent group nginx >/dev/null 2>&1; then
-        echo "nginx"
-    else
-        echo "www-data"
-    fi
-}
-
 armilore_download_url() {
     local tag="$1" file="$2"
     if [[ ! $ARMILORE_PACKAGES_REPO =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
@@ -199,116 +189,6 @@ armilore_ensure_build_tools() {
             echo "Please install gcc, make, and autoconf on a supported apt/dnf Linux distribution." >&2
             exit 1
             ;;
-    esac
-}
-
-# System packages managed through the local distribution (apt on Debian/Ubuntu; dnf on
-# OpenCloudOS 9+, Alibaba Cloud Linux 3+, Rocky/Alma/RHEL/OL 9+, openEuler 22.03+, Anolis 23+, Fedora 40+).
-native() {
-    local action="$1" package="$2" unit="$3" version fam
-    shift 3
-    fam="$(armilore_pkg_family)"
-    if [[ "$fam" == "unsupported" ]]; then
-        if [[ $action == detect ]]; then echo unsupported; return; fi
-        echo "This native package requires a supported modern Linux distro (Debian 11+, Ubuntu 22.04+, OpenCloudOS 9+, Alibaba Cloud Linux 3+, Rocky/Alma 9+, openEuler 22.03+, Anolis 23+)" >&2
-        exit 1
-    fi
-
-    if [[ "$fam" == "apt" ]]; then
-        case "$action" in
-            detect)
-                if ! dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
-                    echo absent
-                    return
-                fi
-                version=$(dpkg-query -W -f='${Version}' "$package")
-                local status=installed candidate=''
-                if [[ -n $unit ]]; then
-                    if systemctl is-active --quiet "$unit"; then status=running; else status=stopped; fi
-                fi
-                if [[ ${CHECK_UPDATES:-} == 1 ]]; then
-                    candidate=$(apt-cache policy "$package" | awk '/Candidate:/{print $2}') || candidate=''
-                    if [[ -z $candidate || $candidate == "(none)" ]]; then printf '%s\t%s\t\tunknown\n' "$status" "$version"; return; fi
-                    if [[ -n $candidate && $candidate != '(none)' ]] && dpkg --compare-versions "$candidate" gt "$version"; then
-                        printf '%s\t%s\t%s\n' "$status" "$version" "$candidate"
-                        return
-                    fi
-                fi
-                printf '%s\t%s\n' "$status" "$version"
-                ;;
-            install|upgrade)
-                echo '[progress] 10'
-                apt-get update
-                echo '[progress] 40'
-                if [[ $action == upgrade ]]; then
-                    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove --only-upgrade "$package" "$@"
-                else
-                    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-remove "$package" "$@"
-                fi
-                if [[ -n $unit ]]; then systemctl enable --now "$unit"; fi
-                ;;
-            uninstall)
-                local plan
-                plan="$(apt-get -s remove "$package")"
-                if awk '/^Remv /{print $2}' <<<"$plan" | grep -vxF "$package"; then
-                    echo "Other packages depend on $package. Uninstall canceled."
-                    exit 1
-                fi
-                DEBIAN_FRONTEND=noninteractive apt-get remove -y --no-auto-remove "$package"
-                ;;
-            start|stop|restart|reload) systemctl "$action" "$unit" ;;
-            logs) journalctl -u "$unit" --no-pager -n 200 ;;
-            versions) apt-cache policy "$package" ;;
-            *) exit 2 ;;
-        esac
-        return 0
-    fi
-
-    # Modern dnf / rpm distributions (OpenCloudOS 9+, Alibaba Cloud Linux 3+, Rocky/Alma/RHEL/OL 9+, openEuler, Anolis, Fedora)
-    case "$action" in
-        detect)
-            if ! rpm -q "$package" >/dev/null 2>&1; then
-                echo absent
-                return
-            fi
-            version=$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$package" | head -n 1)
-            local status=installed candidate=''
-            if [[ -n $unit ]]; then
-                if systemctl is-active --quiet "$unit"; then status=running; else status=stopped; fi
-            fi
-            if [[ ${CHECK_UPDATES:-} == 1 ]]; then
-                candidate=$(dnf -q check-update "$package" 2>/dev/null | awk -v p="$package" '$1 ~ ("^" p "(\\.)") {print $2; exit}') || candidate=''
-                if [[ -n $candidate && "$candidate" != "$version" ]]; then
-                    printf '%s\t%s\t%s\n' "$status" "$version" "$candidate"
-                    return
-                fi
-            fi
-            printf '%s\t%s\n' "$status" "$version"
-            ;;
-        install|upgrade)
-            echo '[progress] 10'
-            dnf makecache --timer >/dev/null 2>&1 || true
-            echo '[progress] 40'
-            if [[ $action == upgrade ]]; then
-                dnf upgrade -y "$package" "$@"
-            else
-                dnf install -y "$package" "$@"
-            fi
-            if [[ -n $unit ]]; then systemctl enable --now "$unit"; fi
-            ;;
-        uninstall)
-            local reqs
-            reqs="$(rpm -q --whatrequires "$package" 2>/dev/null | grep -vx "no package requires ${package}" || true)"
-            if [[ -n $reqs ]]; then
-                echo "Other packages depend on $package ($reqs). Uninstall canceled."
-                exit 1
-            fi
-            dnf remove -y --setopt=clean_requirements_on_remove=0 "$package"
-            ;;
-        start|stop|restart|reload) systemctl "$action" "$unit" ;;
-        logs) journalctl -u "$unit" --no-pager -n 200 ;;
-        versions) dnf list --showduplicates "$package" 2>/dev/null || rpm -qi "$package" ;;
-        *) exit 2 ;;
     esac
 }
 

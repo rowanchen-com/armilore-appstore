@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # MySQL and MariaDB, local socket authentication. No passwords in argv.
 sql_service() {
-    local op="$1" engine="$2" package="$3" unit="$4" client="$5" dump="$6"
+    local op="$1" engine="$2" client="$3" dump="$4"
     if [[ -v ARG_DATABASE ]]; then
         [[ $ARG_DATABASE =~ ^[a-z][a-z0-9_]{0,47}$ ]] || exit 2
         case "$ARG_DATABASE" in mysql|information_schema|performance_schema|sys) exit 2;; esac
@@ -56,6 +56,6 @@ sql_service() {
             [[ $ARG_ARCHIVE =~ ^$engine-db-[a-z0-9_-]+\.sql$ && ! -L "$backup_dir/$ARG_ARCHIVE" ]] || exit 2
             [[ $("$client" -BN -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$ARG_DATABASE'") == 0 ]] || { echo "Restore requires an empty database" >&2; exit 1; }
             "$client" --binary-mode "$ARG_DATABASE" < "$backup_dir/$ARG_ARCHIVE" ;;
-        *) native "$op" "$package" "$unit" ;;
+        *) return 2 ;;
     esac
 }

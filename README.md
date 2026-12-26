@@ -22,7 +22,6 @@
 
 `armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same source recipes as local installations.
 
-- **Single Product, Optional Modes**: Multi-mode packages (such as `nginx` and `php`) live in one directory and appear as one card in the panel, declaring a default `deployment` and optional `alternatives` (`standalone` or `system`).
 - **Standardized Metadata**: Every package uses `data.yml` (`Schema v1`), `run.sh`, one `logo.svg` or `logo.png`, `README.md`, and `README_en.md`. Container applications include Compose templates and bind-mount definitions.
 - **Offline verification**. The Rust tool `catalogcheck` validates package layout, script references, defaults, icons, compatibility, dependencies, conflicts and Compose services. `package.sh` checks shell syntax before bundling.
 - **Offline catalog**. Successful pushes and manual runs on `main` keep a commit-specific [Actions artifact](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml) for 14 days. Extract it and run `sha256sum -c store.tar.gz.sha256`. Use `--appstore /path/to/store.tar.gz` with the panel installer. The archive is unsigned. This repository does not publish runtime binaries or create Releases.
@@ -33,9 +32,9 @@
 
 | Category | Packages | Deployment Modes | Versions & Notes |
 |---|---|---|---|
-| **Web server** | `nginx` | `standalone`, `system` | Build locally, use a prebuilt release or manage a system service |
-| **Runtimes** | `php` | `standalone`, `system` | `8.2.37`, `8.3.38`, `8.4.29` (default), `8.5.14`, `8.6.1` — Multi-version standalone PHP-FPM + official PIE installer |
-| **Databases** | `mysql` | `standalone`, `system` | 8.4.13 by default. Standalone versions also include 8.0.46 and 9.7.4 |
+| **Web server** | `nginx` | `standalone` | Build locally by default, with optional prebuilt packages |
+| **Runtimes** | `php` | `standalone` | `8.2.37`, `8.3.38`, `8.4.29` (default), `8.5.14`, `8.6.1` — Multi-version standalone PHP-FPM + official PIE installer |
+| **Databases** | `mysql` | `standalone` | 8.4.13 by default. Standalone versions also include 8.0.46 and 9.7.4 |
 | **Databases** | `mariadb`, `percona` | `standalone` | Prefer Armilore releases on Ubuntu 24.04, compile if absent |
 | **Databases** | `postgresql` | `standalone` | Meson build with optional extensions and per-database restore |
 | **Caches** | `redis`, `valkey`, `memcached` | `standalone` | Source builds with local access |
@@ -70,10 +69,10 @@ apps/
 └── <id>/                           # Lowercase identifier matching data.yml id
     ├── data.yml                    # Schema v1 metadata, compatibility, lifecycle and actions
     ├── logo.svg                    # Square SVG or logo.png (32–1024 px for PNG, <= 256 KiB)
-    ├── run.sh                      # Single executable entrypoint (dispatches via ARMILORE_DEPLOYMENT)
+    ├── run.sh                      # Single executable entrypoint
     ├── README.md                   # Chinese guide rendered in the panel drawer
     ├── README_en.md                # English guide rendered in the panel drawer
-    ├── scripts/                    # Optional package-private scripts (standalone.sh, system.sh, etc.)
+    ├── scripts/                    # Optional package-private scripts (e.g. standalone.sh)
     ├── defaults/                   # Optional configuration shared across releases
     └── versions/                   # One directory per release
         └── <version>/

@@ -13,7 +13,7 @@ lifecycle:
   verify: running
   rollback: automatic
 homepage: "https://nginx.org/"
-description: {"zh-CN":"管理网站、反向代理和 HTTPS。可独立安装，也可接入系统 Nginx。","zh-TW":"管理網站、反向代理與 HTTPS。可獨立安裝，也能接入系統 Nginx。","en":"Manage websites, reverse proxies and HTTPS with standalone or system Nginx."}
+description: {"zh-CN":"管理网站、反向代理和 HTTPS。","zh-TW":"管理網站、反向代理與 HTTPS。","en":"Manage websites, reverse proxies and HTTPS."}
 capabilities: [web_server]
 workbench:
   service_units: [armilore-nginx]
@@ -72,11 +72,10 @@ actions:
       - key: profile
         label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
         type: select
-        options: [keep, standard, extended]
-        default: keep
+        options: [standard, extended]
+        default: standard
         required: true
         display:
-          keep: {"zh-CN":"沿用当前模块组合","zh-TW":"沿用目前模組組合","en":"Keep current modules"}
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
         hint: {"zh-CN":"扩展组合包含 DAV, cache purge, image filter","zh-TW":"擴充組合包含 DAV, cache purge, image filter","en":"Extended modules include DAV, cache purge, image filter"}
@@ -134,66 +133,3 @@ actions:
   - id: uninstall
     label: {"zh-CN":"卸载","zh-TW":"解除安裝","en":"Uninstall"}
     destructive: true
-alternatives:
-  - deployment: system
-    workbench:
-      service_units: [nginx]
-      process_names: [nginx]
-      config_path: /etc/nginx/nginx.conf
-      log_path: /var/log/nginx/error.log
-      tune_fields:
-        - { key: worker_processes, format: nginx }
-        - { key: worker_connections, format: nginx }
-        - { key: keepalive_timeout, format: nginx }
-        - { key: client_max_body_size, format: nginx }
-        - { key: client_body_buffer_size, format: nginx }
-        - { key: client_header_buffer_size, format: nginx }
-        - { key: server_names_hash_bucket_size, format: nginx }
-        - { key: server_tokens, format: nginx }
-        - { key: gzip, format: nginx }
-        - { key: gzip_min_length, format: nginx }
-        - { key: gzip_comp_level, format: nginx }
-        - { key: gzip_types, format: nginx }
-        - { key: gzip_vary, format: nginx }
-        - { key: gzip_proxied, format: nginx }
-        - { key: brotli, format: nginx }
-        - { key: brotli_min_length, format: nginx }
-        - { key: brotli_comp_level, format: nginx }
-        - { key: brotli_static, format: nginx }
-        - { key: zstd, format: nginx }
-        - { key: zstd_min_length, format: nginx }
-        - { key: zstd_comp_level, format: nginx }
-        - { key: zstd_static, format: nginx }
-    compatibility:
-      min_panel: "0.0.1"
-      os: [linux]
-      architectures: [amd64, arm64]
-      distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
-    lifecycle:
-      verify: running
-      rollback: none
-    description: {"zh-CN":"接入 系统原生 Nginx（apt / dnf），仅管理面板创建的站点。可安装 ModSecurity 与 OWASP 核心规则集。","zh-TW":"接入 系統原生 Nginx（apt / dnf），只管理面板建立的網站。可安裝 ModSecurity 與 OWASP 核心規則集。","en":"System native Nginx (apt / dnf). Manages panel-created sites alongside existing sites. Optional ModSecurity and OWASP CRS."}
-    actions:
-      - id: install
-        label: {"zh-CN":"安装系统 Nginx","zh-TW":"安裝系統 Nginx","en":"Install system Nginx"}
-      - id: test
-        label: {"zh-CN":"检查配置","zh-TW":"檢查設定","en":"Check configuration"}
-      - id: waf
-        destructive: true
-        label: {"zh-CN":"安装或更新 ModSecurity 与 OWASP CRS","zh-TW":"安裝或更新 ModSecurity 與 OWASP CRS","en":"Install or update ModSecurity and OWASP CRS"}
-      - id: waf-log
-        label: {"zh-CN":"WAF 审计日志","zh-TW":"WAF 稽核日誌","en":"WAF audit log"}
-      - id: rules
-        label: {"zh-CN":"WAF 规则清单","zh-TW":"WAF 規則清單","en":"WAF rules"}
-      - id: upgrade
-        destructive: true
-        label: {"zh-CN":"升级系统 Nginx","zh-TW":"升級系統 Nginx","en":"Upgrade system Nginx"}
-      - id: start
-        label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
-      - id: reload
-        label: {"zh-CN":"重载","zh-TW":"重新載入","en":"Reload"}
-      - id: restart
-        destructive: true
-        label: {"zh-CN":"重启","zh-TW":"重新啟動","en":"Restart"}
-      - id: logs
-        label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Service logs"}

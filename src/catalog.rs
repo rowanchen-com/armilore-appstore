@@ -79,7 +79,7 @@ fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Product> {
     for (index, target) in targets.iter().enumerate() {
         let mode = target.deployment.as_str();
         ensure!(
-            matches!(mode, "standalone" | "system" | "container") && modes.insert(mode),
+            matches!(mode, "standalone" | "container") && modes.insert(mode),
             "invalid or repeated deployment {mode}"
         );
         if targets.len() > 1 {

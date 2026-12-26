@@ -294,7 +294,7 @@ case "$1" in
         echo "Standalone $product binaries removed. Data directory preserved at ${MYSQL_DIR}/data."
         ;;
     inventory|inventory_accounts|tables|revoke|grant|list|users|create|user|password|backup|dump|drop|restore)
-        sql_service "$1" "$product" "$product" "$UNIT_NAME" mysql_client_exec mysql_dump_exec
+        sql_service "$1" "$product" mysql_client_exec mysql_dump_exec
         ;;
     *) exit 2 ;;
 esac

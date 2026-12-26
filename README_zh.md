@@ -22,7 +22,6 @@
 
 `armilore-appstore` 维护 [Armilore](https://github.com/rowanchen-com/armilore) 的应用清单、默认配置和生命周期脚本。面板用 Rust 生成站点配置。[armilore-packages](https://github.com/rowanchen-com/armilore-packages) 负责构建和托管预编译包，与主机本地编译共用同一套构建脚本。
 
-- **单产品多部署模式**：支持多种部署方式的应用（如 `nginx`、`php`）共用同一个目录与卡片，在 `data.yml` 中声明默认 `deployment` 与可选 `alternatives`（`standalone` 独立安装或 `system` 系统软件包）。
 - **统一包格式**：所有应用统一采用 `data.yml`（`Schema v1`）、`run.sh`、`logo.svg` 或 `logo.png` 二选一、`README.md` 与 `README_en.md`，容器应用同时包含 Compose 编排模板与宿主机目录映射声明。
 - **离线校验**。本地打包和 GitHub CI 共用 Rust 工具 `catalogcheck`，检查目录结构、脚本引用、默认配置、图标、版本兼容性、依赖与冲突、Compose 服务。`package.sh` 还会在打包前检查 Shell 语法。
 - **离线下载**。推送到 `main` 或在该分支手动运行校验，成功后可在 [Actions](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml) 下载对应提交的离线包，保留 14 天。解压后执行 `sha256sum -c store.tar.gz.sha256`，再给面板安装器传入 `--appstore /路径/store.tar.gz`。该归档未签名。商店仓库不发布运行时二进制或 Release。
@@ -33,9 +32,9 @@
 
 | 分类 | 应用包 | 部署模式 | 版本与说明 |
 |---|---|---|---|
-| **Web 服务** | `nginx` | `standalone`、`system` | 本机编译、预编译或系统服务 |
-| **运行环境** | `php` | `standalone`、`system` | `8.2.37`、`8.3.38`、`8.4.29`（默认）、`8.5.14`、`8.6.1` — 多版本独立 PHP-FPM + 官方 PIE 扩展管理器 |
-| **数据库** | `mysql` | `standalone`、`system` | 默认 8.4.13，独立版可选 8.0.46 和 9.7.4 |
+| **Web 服务** | `nginx` | `standalone` | 默认本机编译，可选预编译包 |
+| **运行环境** | `php` | `standalone` | `8.2.37`、`8.3.38`、`8.4.29`（默认）、`8.5.14`、`8.6.1` — 多版本独立 PHP-FPM + 官方 PIE 扩展管理器 |
+| **数据库** | `mysql` | `standalone` | 默认 8.4.13，独立版可选 8.0.46 和 9.7.4 |
 | **数据库** | `mariadb`、`percona` | `standalone` | Ubuntu 24.04 优先 Armilore 制品，缺包时本机编译 |
 | **数据库** | `postgresql` | `standalone` | Meson 构建，支持选装扩展和单库恢复 |
 | **缓存** | `redis`、`valkey`、`memcached` | `standalone` | 本机编译，默认监听回环地址 |
@@ -70,10 +69,10 @@ apps/
 └── <id>/                           # 小写应用标识，与 data.yml 中的 id 一致
     ├── data.yml                    # Schema v1 主清单（元数据、兼容性、生命周期和操作）
     ├── logo.svg                    # 正方形 SVG 或 logo.png（PNG 为 32–1024 px，均不超过 256 KiB）
-    ├── run.sh                      # 唯一执行入口（多部署应用按 ARMILORE_DEPLOYMENT 分发）
+    ├── run.sh                      # 唯一执行入口
     ├── README.md                   # 中文使用说明（面板抽屉内直接读取展示）
     ├── README_en.md                # 英文使用说明（面板抽屉内直接读取展示）
-    ├── scripts/                    # 可选，应用私有脚本（standalone.sh、system.sh 等）
+    ├── scripts/                    # 可选，应用私有脚本（例如 standalone.sh）
     ├── defaults/                   # 可选，各版本共用的默认配置
     └── versions/                   # 每个版本一个目录
         └── <version>/

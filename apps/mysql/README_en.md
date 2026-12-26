@@ -13,5 +13,3 @@ The local administrator connects over a dedicated socket. Give each SQL server a
 Use full exports and individual dumps. Restore an individual dump into an empty database. Dropping a database first saves a dump. Use a logical migration for a different series.
 
 Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/mysql/`
-
-System mode uses distribution packages and service names. Standalone paths and build options apply only to standalone mode.
