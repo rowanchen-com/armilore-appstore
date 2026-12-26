@@ -24,7 +24,7 @@
 
 - **统一包格式**：所有应用统一采用 `data.yml`（`Schema v1`）、`run.sh`、`logo.svg` 或 `logo.png` 二选一、`README.md` 与 `README_en.md`，容器应用同时包含 Compose 编排模板与宿主机目录映射声明。
 - **离线校验**。本地打包和 GitHub CI 共用 Rust 工具 `catalogcheck`，检查目录结构、脚本引用、默认配置、图标、版本兼容性、依赖与冲突、Compose 服务。`package.sh` 还会在打包前检查 Shell 语法。
-- **离线下载**。推送到 `main` 或在该分支手动运行校验，成功后可在 [Actions](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml) 下载对应提交的离线包，保留 14 天。解压后执行 `sha256sum -c store.tar.gz.sha256`，再给面板安装器传入 `--appstore /路径/store.tar.gz`。该归档未签名。商店仓库不发布运行时二进制或 Release。
+- **离线下载**。在 `main` 分支手动运行 [Validate Catalog](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml)，校验通过后可下载对应提交的离线包，保留 14 天。解压后执行 `sha256sum -c store.tar.gz.sha256`，再给面板安装器传入 `--appstore /路径/store.tar.gz`。该归档未签名。商店仓库不发布运行时二进制或 Release。
 
 ---
 
