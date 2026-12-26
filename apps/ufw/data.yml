@@ -1,0 +1,26 @@
+schema_version: 1
+id: ufw
+name: UFW
+version: "1.0.0"
+group: system
+kind: native
+deployment: system
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+  distributions: [debian, ubuntu]
+lifecycle:
+  verify: installed
+  rollback: none
+description: {"zh-CN":"主机防火墙","zh-TW":"主機防火牆","en":"Host firewall"}
+capabilities: [firewall]
+tools: [ufw]
+actions:
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+  - id: versions
+    label: {"zh-CN":"可用版本","zh-TW":"可用版本","en":"Versions"}
+  - id: upgrade
+    destructive: true
+    label: {"zh-CN":"更新","zh-TW":"更新","en":"Update"}

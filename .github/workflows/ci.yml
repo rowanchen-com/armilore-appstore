@@ -1,0 +1,30 @@
+name: Validate Catalog
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout armilore-appstore
+        uses: actions/checkout@v4
+
+      - name: Set up catalog validator
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Validate package layout, scripts, builders, icons & YAML syntax
+        run: |
+          bash package.sh
+          for s in builders/*.sh; do
+            bash -n "$s"
+          done
+          bash tests/container.sh
+          bash tests/deployment.sh

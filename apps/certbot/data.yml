@@ -1,0 +1,26 @@
+schema_version: 1
+id: certbot
+name: Certbot
+version: "1.0.0"
+group: cert
+kind: native
+deployment: system
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+  distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
+lifecycle:
+  verify: installed
+  rollback: none
+description: {"zh-CN":"ACME 证书签发与续期","zh-TW":"ACME 證書籤發與續期","en":"ACME certificates and renewal"}
+capabilities: [cert]
+tools: [certbot]
+actions:
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+  - id: versions
+    label: {"zh-CN":"可用版本","zh-TW":"可用版本","en":"Versions"}
+  - id: upgrade
+    destructive: true
+    label: {"zh-CN":"更新","zh-TW":"更新","en":"Update"}

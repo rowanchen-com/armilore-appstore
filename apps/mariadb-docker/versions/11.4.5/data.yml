@@ -1,0 +1,5 @@
+version: "11.4.5"
+files: ["docker-compose.yml"]
+default_port: 3307
+default_bind: "127.0.0.1"
+image: "mariadb:11.4.5"

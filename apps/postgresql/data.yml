@@ -1,0 +1,242 @@
+schema_version: 1
+id: postgresql
+name: PostgreSQL
+version: "1.0.0"
+group: database
+kind: native
+deployment: system
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+  distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
+lifecycle:
+  verify: running
+  rollback: none
+description: {"zh-CN":"Linux 原生 · 数据库、用户、逻辑备份与恢复","zh-TW":"Linux 原生 · 資料庫、使用者、邏輯備份與恢復","en":"Linux Native · Databases, users, backup and restore"}
+capabilities: [database.sql]
+workbench:
+  service_units: [postgresql]
+  process_names: [postgres]
+  config_path: ${ARMILORE_ROOT}/server/postgresql/postgresql.conf
+  log_path: ${ARMILORE_ROOT}/server/postgresql/postgresql.log
+  tune_fields:
+    - { key: port, format: postgres }
+    - { key: max_connections, format: postgres }
+    - { key: shared_buffers, format: postgres }
+    - { key: effective_cache_size, format: postgres }
+    - { key: maintenance_work_mem, format: postgres }
+    - { key: work_mem, format: postgres }
+    - { key: wal_buffers, format: postgres }
+    - { key: min_wal_size, format: postgres }
+    - { key: max_wal_size, format: postgres }
+    - { key: checkpoint_completion_target, format: postgres }
+    - { key: random_page_cost, format: postgres }
+    - { key: effective_io_concurrency, format: postgres }
+inventory:
+  label: {"zh-CN":"数据库","zh-TW":"資料庫","en":"Databases"}
+  columns:
+    - key: database
+      label: {"zh-CN":"数据库","zh-TW":"資料庫","en":"Database"}
+    - key: owner
+      label: {"zh-CN":"所有者","zh-TW":"所有者","en":"Owner"}
+    - key: encoding
+      label: {"zh-CN":"编码","zh-TW":"編碼","en":"Encoding"}
+    - key: size
+      label: {"zh-CN":"数据大小","zh-TW":"資料大小","en":"Size"}
+  actions: [dump, grant, revoke, tables, migrate-check, migrate-copy, restore, drop]
+  create: [create, backup]
+  views:
+    - key: accounts
+      label: {"zh-CN":"用户与权限","zh-TW":"使用者與權限","en":"Users and privileges"}
+      create: [user]
+      actions: [password, grant, revoke]
+      columns:
+        - key: user
+          label: {"zh-CN":"用户名","zh-TW":"使用者名稱","en":"User"}
+        - key: access
+          label: {"zh-CN":"可连接的数据库","zh-TW":"可連線的資料庫","en":"Connectable databases"}
+        - key: expires
+          label: {"zh-CN":"密码到期时间","zh-TW":"密碼到期時間","en":"Password expiry"}
+actions:
+  - id: list
+    label: {"zh-CN":"数据库列表","zh-TW":"資料庫列表","en":"List databases"}
+  - id: roles
+    label: {"zh-CN":"用户列表","zh-TW":"使用者列表","en":"Roles"}
+  - id: create
+    resource: database
+    label: {"zh-CN":"创建数据库","zh-TW":"建立資料庫","en":"Create database"}
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+  - id: user
+    resource: user
+    label: {"zh-CN":"创建用户","zh-TW":"建立使用者","en":"Create user"}
+    fields:
+      - key: user
+        label: {"zh-CN":"用户名","zh-TW":"使用者名稱","en":"Username"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,30}"
+      - key: password
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","zh-TW":"12–100 位，可用字母、數字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
+        label: {"zh-CN":"密码","zh-TW":"密碼","en":"Password"}
+        type: password
+        required: true
+        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
+  - id: grant
+    destructive: true
+    resource: database
+    label: {"zh-CN":"授予连接权限","zh-TW":"授予連線許可權","en":"Grant connect"}
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+      - key: user
+        label: {"zh-CN":"用户名","zh-TW":"使用者名稱","en":"Username"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,30}"
+  - id: tables
+    resource: database
+    label: {"zh-CN":"表与占用空间","zh-TW":"資料表與占用空間","en":"Table sizes"}
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+  - id: revoke
+    resource: database
+    destructive: true
+    label: {"zh-CN":"撤销直接授予的 CONNECT","zh-TW":"撤銷直接授予的 CONNECT","en":"Revoke direct CONNECT"}
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+      - key: user
+        label: {"zh-CN":"用户名","zh-TW":"使用者名稱","en":"Username"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,30}"
+  - id: password
+    resource: user
+    label: {"zh-CN":"修改密码","zh-TW":"修改密碼","en":"Change password"}
+    destructive: true
+    fields:
+      - key: user
+        label: {"zh-CN":"用户名","zh-TW":"使用者名稱","en":"Username"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,30}"
+      - key: password
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","zh-TW":"12–100 位，可用字母、數字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
+        label: {"zh-CN":"密码","zh-TW":"密碼","en":"Password"}
+        type: password
+        required: true
+        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
+  - id: drop
+    resource: database
+    label: {"zh-CN":"备份并删除数据库","zh-TW":"備份並刪除資料庫","en":"Back up and drop database"}
+    destructive: true
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+  - id: backup
+    label: {"zh-CN":"备份全部","zh-TW":"備份全部","en":"Backup all"}
+  - id: dump
+    resource: database
+    label: {"zh-CN":"备份数据库","zh-TW":"備份資料庫","en":"Dump database"}
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+  - id: restore
+    resource: database
+    label: {"zh-CN":"恢复到空库","zh-TW":"恢復到空庫","en":"Restore into empty database"}
+    destructive: true
+    fields:
+      - key: database
+        label: {"zh-CN":"数据库名称","zh-TW":"資料庫名稱","en":"Database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+      - key: archive
+        choices: backups/Name
+        label: {"zh-CN":"备份文件名","zh-TW":"備份檔名","en":"Archive"}
+        type: text
+        required: true
+        pattern: "postgresql-db-[a-z0-9_-]+\\.dump"
+  - id: migrate-check
+    resource: database
+    destructive: false
+    label: {"zh-CN":"跨版本迁移预检","zh-TW":"跨版本移轉預檢","en":"Check major migration"}
+    fields:
+      - key: database
+        label: {"zh-CN":"源数据库","zh-TW":"來源資料庫","en":"Source database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+      - key: port
+        label: {"zh-CN":"本机目标集群端口","zh-TW":"本機目標叢集連接埠","en":"Local destination cluster port"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{3,4}"
+      - key: destination
+        label: {"zh-CN":"目标新库名称","zh-TW":"目標新資料庫名稱","en":"New database name"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+        hint: {"zh-CN":"仅复制可信数据库。请先暂停业务写入，目标需提前配置角色与扩展。不会自动切换应用连接。","zh-TW":"僅複製可信資料庫。請先暫停寫入並在目標準備角色及擴充套件。不會自動切換應用連線。","en":"Trusted databases only. Pause writes and provision target roles and extensions first. Does not switch application connections."}
+  - id: migrate-copy
+    resource: database
+    destructive: true
+    label: {"zh-CN":"备份并迁移到新库","zh-TW":"備份並移轉至新資料庫","en":"Back up and copy into a new database"}
+    fields:
+      - key: database
+        label: {"zh-CN":"源数据库","zh-TW":"來源資料庫","en":"Source database"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+      - key: port
+        label: {"zh-CN":"本机目标集群端口","zh-TW":"本機目標叢集連接埠","en":"Local destination cluster port"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{3,4}"
+      - key: destination
+        label: {"zh-CN":"目标新库名称","zh-TW":"目標新資料庫名稱","en":"New database name"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_]{0,47}"
+        hint: {"zh-CN":"仅复制可信数据库。请先暂停业务写入，目标需提前配置角色与扩展。不会自动切换应用连接。","zh-TW":"僅複製可信資料庫。請先暫停寫入並在目標準備角色及擴充套件。不會自動切換應用連線。","en":"Trusted databases only. Pause writes and provision target roles and extensions first. Does not switch application connections."}
+  - id: clusters
+    label: {"zh-CN":"集群与版本","zh-TW":"叢集與版本","en":"Clusters"}
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+  - id: versions
+    label: {"zh-CN":"可用版本","zh-TW":"可用版本","en":"Versions"}
+  - id: upgrade
+    destructive: true
+    label: {"zh-CN":"更新","zh-TW":"更新","en":"Update"}
+  - id: start
+    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+  - id: restart
+    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    destructive: true
+  - id: stop
+    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    destructive: true
+  - id: logs
+    label: {"zh-CN":"日志","zh-TW":"日誌","en":"Logs"}

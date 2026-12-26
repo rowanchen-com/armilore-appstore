@@ -1,0 +1,7 @@
+version: "2025.02.28"
+image: "minio/minio:RELEASE.2025-02-28T09-55-16Z"
+default_port: 9001
+default_bind: "127.0.0.1"
+mounts:
+  - ./data:/data
+files: ["docker-compose.yml"]

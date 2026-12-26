@@ -1,0 +1,7 @@
+version: "2.27.3"
+image: "portainer/portainer-ce:2.27.3"
+default_port: 9000
+default_bind: "127.0.0.1"
+mounts:
+  - ./data:/data
+files: ["docker-compose.yml"]

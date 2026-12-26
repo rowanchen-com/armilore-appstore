@@ -1,0 +1,178 @@
+schema_version: 1
+id: nginx
+name: Nginx
+version: "1.0.0"
+group: web
+kind: native
+deployment: standalone
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+lifecycle:
+  verify: running
+  rollback: automatic
+homepage: "https://nginx.org/"
+description: {"zh-CN":"管理网站、反向代理和 HTTPS。可独立安装，也可接入系统 Nginx。","zh-TW":"管理網站、反向代理與 HTTPS。可獨立安裝，也能接入系統 Nginx。","en":"Manage websites, reverse proxies and HTTPS with standalone or system Nginx."}
+capabilities: [web_server]
+workbench:
+  service_units: [armilore-nginx]
+  process_names: [nginx]
+  config_path: ${ARMILORE_ROOT}/server/nginx/conf/nginx.conf
+  log_path: ${ARMILORE_ROOT}/server/nginx/logs/error.log
+  tune_fields:
+    - { key: worker_processes, format: nginx }
+    - { key: worker_connections, format: nginx }
+    - { key: keepalive_timeout, format: nginx }
+    - { key: client_max_body_size, format: nginx }
+    - { key: client_body_buffer_size, format: nginx }
+    - { key: client_header_buffer_size, format: nginx }
+    - { key: server_names_hash_bucket_size, format: nginx }
+    - { key: server_tokens, format: nginx }
+    - { key: gzip, format: nginx }
+    - { key: gzip_min_length, format: nginx }
+    - { key: gzip_comp_level, format: nginx }
+    - { key: gzip_types, format: nginx }
+    - { key: gzip_vary, format: nginx }
+    - { key: gzip_proxied, format: nginx }
+    - { key: brotli, format: nginx }
+    - { key: brotli_min_length, format: nginx }
+    - { key: brotli_comp_level, format: nginx }
+    - { key: brotli_static, format: nginx }
+    - { key: zstd, format: nginx }
+    - { key: zstd_min_length, format: nginx }
+    - { key: zstd_comp_level, format: nginx }
+    - { key: zstd_static, format: nginx }
+mounts:
+  - host: ${ARMILORE_ROOT}/server/nginx/conf/sites-available
+    description: {"zh-CN":"站点配置源目录","zh-TW":"網站設定來源目錄","en":"Available site configurations"}
+  - host: ${ARMILORE_ROOT}/server/nginx/conf/sites-enabled
+    description: {"zh-CN":"已启用站点软链接目录","zh-TW":"已啟用網站符號連結目錄","en":"Enabled site symlinks"}
+  - host: ${ARMILORE_ROOT}/server/nginx/conf/custom.d
+    description: {"zh-CN":"用户持久化自定义配置目录","zh-TW":"使用者持久化自訂設定目錄","en":"Persistent custom include snippets"}
+  - host: ${ARMILORE_ROOT}/server/nginx/logs
+    description: {"zh-CN":"访问日志与错误日志目录","zh-TW":"存取日誌與錯誤日誌目錄","en":"Access and error logs"}
+  - host: ${ARMILORE_ROOT}/sites
+    description: {"zh-CN":"默认网站根目录","zh-TW":"預設網站根目錄","en":"Default website document roots"}
+driver:
+  syntax: nginx
+  rules_dir: ${ARMILORE_ROOT}/server/nginx/conf/modsec
+  config_dir: ${ARMILORE_ROOT}/server/nginx/conf/sites-available
+  enabled_dir: ${ARMILORE_ROOT}/server/nginx/conf/sites-enabled
+  custom_dir: ${ARMILORE_ROOT}/server/nginx/conf/custom.d
+  log_dir: ${ARMILORE_ROOT}/server/nginx/logs
+  file_pattern: armilore-%s.conf
+  template: templates/site.conf.tmpl
+  test_action: test
+  reload_action: reload
+  features: [static, php, proxy, redirect, upstream, rewrite, ssl, http2, http3, hsts, ocsp, rate_limit, basic_auth, real_ip, custom_config]
+messages:
+  no_runtime: {"zh-CN":"所选 PHP 服务未运行，请在运行环境中确认对应 PHP 版本状态。","zh-TW":"所選 PHP 服務未執行，請在執行環境中確認對應 PHP 版本狀態。","en":"Selected PHP-FPM runtime is not running. Check Runtimes."}
+actions:
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+  - id: upgrade
+    destructive: true
+    label: {"zh-CN":"升级预编译包","zh-TW":"升級預編譯套件","en":"Upgrade Prebuilt"}
+  - id: start
+    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+  - id: reload
+    label: {"zh-CN":"平滑重载","zh-TW":"平滑重載","en":"Reload"}
+  - id: test
+    label: {"zh-CN":"检查配置","zh-TW":"檢查設定","en":"Test Config"}
+  - id: restart
+    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    destructive: true
+  - id: stop
+    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    destructive: true
+  - id: sites
+    label: {"zh-CN":"已启用站点","zh-TW":"已啟用網站","en":"Enabled Sites"}
+  - id: modules
+    label: {"zh-CN":"查看编译模块","zh-TW":"檢視編譯模組","en":"Compiled Modules"}
+  - id: logs
+    label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Logs"}
+  - id: uninstall
+    label: {"zh-CN":"卸载","zh-TW":"解除安裝","en":"Uninstall"}
+    destructive: true
+alternatives:
+  - deployment: system
+    workbench:
+      service_units: [nginx]
+      process_names: [nginx]
+      config_path: /etc/nginx/nginx.conf
+      log_path: /var/log/nginx/error.log
+      tune_fields:
+        - { key: worker_processes, format: nginx }
+        - { key: worker_connections, format: nginx }
+        - { key: keepalive_timeout, format: nginx }
+        - { key: client_max_body_size, format: nginx }
+        - { key: client_body_buffer_size, format: nginx }
+        - { key: client_header_buffer_size, format: nginx }
+        - { key: server_names_hash_bucket_size, format: nginx }
+        - { key: server_tokens, format: nginx }
+        - { key: gzip, format: nginx }
+        - { key: gzip_min_length, format: nginx }
+        - { key: gzip_comp_level, format: nginx }
+        - { key: gzip_types, format: nginx }
+        - { key: gzip_vary, format: nginx }
+        - { key: gzip_proxied, format: nginx }
+        - { key: brotli, format: nginx }
+        - { key: brotli_min_length, format: nginx }
+        - { key: brotli_comp_level, format: nginx }
+        - { key: brotli_static, format: nginx }
+        - { key: zstd, format: nginx }
+        - { key: zstd_min_length, format: nginx }
+        - { key: zstd_comp_level, format: nginx }
+        - { key: zstd_static, format: nginx }
+    compatibility:
+      min_panel: "0.0.1"
+      os: [linux]
+      architectures: [amd64, arm64]
+      distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
+    lifecycle:
+      verify: running
+      rollback: none
+    description: {"zh-CN":"接入 系统原生 Nginx（apt / dnf），仅管理面板创建的站点。可安装 ModSecurity 与 OWASP 核心规则集。","zh-TW":"接入 系統原生 Nginx（apt / dnf），只管理面板建立的網站。可安裝 ModSecurity 與 OWASP 核心規則集。","en":"System native Nginx (apt / dnf). Manages panel-created sites alongside existing sites. Optional ModSecurity and OWASP CRS."}
+    driver:
+      syntax: nginx
+      config_dir: /etc/nginx/sites-available
+      enabled_dir: /etc/nginx/sites-enabled
+      custom_dir: /etc/nginx/armilore-custom
+      log_dir: /var/log/nginx
+      file_pattern: armilore-%s.conf
+      template: templates/site.conf.tmpl
+      test_action: test
+      reload_action: reload
+      rules_dir: ${ARMILORE_ROOT}/server/nginx-system/modsec
+      features: [static, php, proxy, redirect, upstream, rewrite, ssl, hsts, ocsp, rate_limit, basic_auth, waf, real_ip, custom_config]
+      feature_files:
+        waf:
+          - /usr/lib/nginx/modules/ngx_http_modsecurity_module.so
+          - /etc/modsecurity/crs/crs-setup.conf
+          - ${ARMILORE_ROOT}/server/nginx-system/modsec/armilore-On.modsec
+          - ${ARMILORE_ROOT}/server/nginx-system/modsec/armilore-DetectionOnly.modsec
+    actions:
+      - id: install
+        label: {"zh-CN":"安装系统 Nginx","zh-TW":"安裝系統 Nginx","en":"Install system Nginx"}
+      - id: test
+        label: {"zh-CN":"检查配置","zh-TW":"檢查設定","en":"Check configuration"}
+      - id: waf
+        destructive: true
+        label: {"zh-CN":"安装或更新 ModSecurity 与 OWASP CRS","zh-TW":"安裝或更新 ModSecurity 與 OWASP CRS","en":"Install or update ModSecurity and OWASP CRS"}
+      - id: waf-log
+        label: {"zh-CN":"WAF 审计日志","zh-TW":"WAF 稽核日誌","en":"WAF audit log"}
+      - id: rules
+        label: {"zh-CN":"WAF 规则清单","zh-TW":"WAF 規則清單","en":"WAF rules"}
+      - id: upgrade
+        destructive: true
+        label: {"zh-CN":"升级系统 Nginx","zh-TW":"升級系統 Nginx","en":"Upgrade system Nginx"}
+      - id: start
+        label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+      - id: reload
+        label: {"zh-CN":"重载","zh-TW":"重新載入","en":"Reload"}
+      - id: restart
+        destructive: true
+        label: {"zh-CN":"重启","zh-TW":"重新啟動","en":"Restart"}
+      - id: logs
+        label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Service logs"}

@@ -1,0 +1,27 @@
+schema_version: 1
+id: iptables
+name: iptables
+version: "1.0.0"
+group: system
+kind: native
+deployment: system
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+  distributions: [debian, ubuntu, opencloudos, alinux, rocky, almalinux, rhel, ol, openeuler, anolis, fedora]
+lifecycle:
+  verify: installed
+  rollback: none
+description: {"zh-CN":"安装 Linux 宿主机（apt / dnf）的 IPv4 和 IPv6 规则管理工具。沿用系统后端，不清空规则。","zh-TW":"安裝 Linux 主機（apt / dnf）的 IPv4 與 IPv6 規則管理工具。沿用系統後端，不清空規則。","en":"Install IPv4 and IPv6 packet filter tools on supported apt/dnf Linux distributions. Uses the system backend and retains the current rules."}
+capabilities: [firewall]
+tools: [iptables, ip6tables]
+actions:
+  - id: install
+    destructive: true
+    label: {"zh-CN":"安装 iptables 工具","zh-TW":"安裝 iptables 工具","en":"Install iptables tools"}
+  - id: versions
+    label: {"zh-CN":"查看软件源版本","zh-TW":"查看套件來源版本","en":"Package versions"}
+  - id: upgrade
+    destructive: true
+    label: {"zh-CN":"更新系统工具","zh-TW":"更新系統工具","en":"Update tools"}
