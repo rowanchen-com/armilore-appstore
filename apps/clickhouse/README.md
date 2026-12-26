@@ -4,7 +4,7 @@
 
 ## 独立安装
 
-默认版本 `26.8.75.5` · `127.0.0.1:8123` · `armilore-clickhouse.service`
+默认版本 `26.8.77.10` · `127.0.0.1:8123` · `armilore-clickhouse.service`
 
 原生 TCP 默认使用 9000，HTTP 默认使用 8123，两个端口必须不同。
 

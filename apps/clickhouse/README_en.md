@@ -4,7 +4,7 @@ Upstream LTS binary with loopback HTTP, native TCP and password authentication f
 
 ## Standalone installation
 
-Default version `26.8.75.5` · `127.0.0.1:8123` · `armilore-clickhouse.service`
+Default version `26.8.77.10` · `127.0.0.1:8123` · `armilore-clickhouse.service`
 
 The native TCP port defaults to 9000. Choose a different port for HTTP, which defaults to 8123.
 
