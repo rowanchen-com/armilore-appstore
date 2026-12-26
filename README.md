@@ -6,7 +6,6 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="License: MIT" /></a>
-  <a href="https://github.com/rowanchen-com/armilore-appstore/releases"><img src="https://img.shields.io/github/v/release/rowanchen-com/armilore-appstore?include_prereleases&color=0ea5e9&style=flat-square" alt="Release" /></a>
   <a href="https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-appstore/ci.yml?branch=main&label=Catalog%20CI&style=flat-square" alt="Catalog CI" /></a>
   <img src="https://img.shields.io/badge/Schema-v1-475569?style=flat-square" alt="Catalog Schema v1" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -72,7 +71,7 @@ apps/
     ├── README_en.md                # English guide rendered in the panel drawer
     ├── scripts/                    # Optional package-private scripts (standalone.sh, system.sh, etc.)
     ├── templates/                  # Optional Go text/template config files (e.g. site.conf.tmpl)
-    └── versions/                   # Optional concrete version assets (e.g. php 8.3–8.6, dbx 0.6.83, nginx 1.28.0)
+    └── versions/                   # Concrete version assets (e.g. nginx 1.30.9, php 8.2.37–8.6.1, mysql 8.4.13/8.0.46, dbx 0.6.85)
         └── <version>/
             ├── data.yml            # Version metadata, files list & optional release_tag
             └── <asset>             # php.ini / docker-compose.yml / config asset
@@ -105,9 +104,8 @@ Standalone binaries are compiled inside a Debian 11 (`glibc 2.31`) container for
 
 | Workflow | Release Tag | Artifacts |
 |---|---|---|
-| [.github/workflows/build-nginx.yml](.github/workflows/build-nginx.yml) | `pkg-nginx` | Standalone Nginx (`OpenSSL 3`, `HTTP/3`, `Brotli`, `Zstd`, `headers-more`), `VERSION`, `SHA256SUMS.txt` |
-| [.github/workflows/build-php.yml](.github/workflows/build-php.yml) | `pkg-php-{8.3,8.4,8.5,8.6}` | Standalone PHP-FPM/CLI (with `phpize`, `php-config`, `include/` for PIE), `VERSION`, `SHA256SUMS.txt` |
-| [.github/workflows/release.yml](.github/workflows/release.yml) | `v*` (e.g. `v0.0.1`) | `store.tar.gz`, `SHA256SUMS.txt` (plus optional `store.sig` and `store.pub`) |
+| [.github/workflows/build-nginx.yml](.github/workflows/build-nginx.yml) | `pkg-nginx-{1.28.3,1.30.9,1.31.11}` | Standalone Nginx (`OpenSSL 3`, `HTTP/3`, `Brotli`, `Zstd`, `headers-more`), `VERSION`, `SHA256SUMS.txt` |
+| [.github/workflows/build-php.yml](.github/workflows/build-php.yml) | `pkg-php-{8.2.37,8.3.38,8.4.29,8.5.14,8.6.1}` | Standalone PHP-FPM/CLI (with `phpize`, `php-config`, `include/` for PIE), `VERSION`, `SHA256SUMS.txt` |
 
 ---
 

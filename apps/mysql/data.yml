@@ -13,7 +13,7 @@ lifecycle:
   verify: running
   rollback: automatic
 homepage: "https://www.mysql.com/"
-description: {"zh-CN":"独立原生 MySQL（官方 Linux 预编译版 8.4.13 / 8.0.46 / 9.7.4，兼容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里云 / Rocky），支持性能调优、建库授权与热备份。","zh-TW":"獨立原生 MySQL（官方 Linux 預編譯版 8.4.13 / 8.0.46 / 9.7.4，相容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里雲 / Rocky），支援效能調校、建庫授權與熱備份。","en":"Standalone native MySQL (official Linux Generic binaries 8.4.13 / 8.0.46 / 9.7.4, compatible across Debian 11–13, Ubuntu, OpenCloudOS, Alibaba Cloud Linux, and Rocky/Alma) with tuning, user grants, and backups."}
+description: {"zh-CN":"独立原生 MySQL（官方 Linux 预编译版 8.4.13 / 8.0.46，兼容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里云 / Rocky），支持性能调优、建库授权与热备份。","zh-TW":"獨立原生 MySQL（官方 Linux 預編譯版 8.4.13 / 8.0.46，相容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里雲 / Rocky），支援效能調校、建庫授權與熱備份。","en":"Standalone native MySQL (official Linux Generic binaries 8.4.13 / 8.0.46, compatible across Debian 11–13, Ubuntu, OpenCloudOS, Alibaba Cloud Linux, and Rocky/Alma) with tuning, user grants, and backups."}
 capabilities: [database.sql]
 workbench:
   service_units: [armilore-mysql]

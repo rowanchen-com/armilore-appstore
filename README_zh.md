@@ -6,7 +6,6 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="License: MIT" /></a>
-  <a href="https://github.com/rowanchen-com/armilore-appstore/releases"><img src="https://img.shields.io/github/v/release/rowanchen-com/armilore-appstore?include_prereleases&color=0ea5e9&style=flat-square" alt="Release" /></a>
   <a href="https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-appstore/ci.yml?branch=main&label=Catalog%20CI&style=flat-square" alt="Catalog CI" /></a>
   <img src="https://img.shields.io/badge/Schema-v1-475569?style=flat-square" alt="Catalog Schema v1" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -72,7 +71,7 @@ apps/
     ├── README_en.md                # 英文使用说明（面板抽屉内直接读取展示）
     ├── scripts/                    # 可选，应用私有脚本（standalone.sh、system.sh 等）
     ├── templates/                  # 可选，Go text/template 模板（如 site.conf.tmpl）
-    └── versions/                   # 可选，具体版本目录（如 php 8.3–8.6、dbx 0.6.83、nginx 1.28.0）
+    └── versions/                   # 具体版本目录（如 nginx 1.30.9、php 8.2.37–8.6.1、mysql 8.4.13/8.0.46、dbx 0.6.85）
         └── <version>/
             ├── data.yml            # 版本元数据、files 列表及可选 release_tag
             └── <asset>             # php.ini / docker-compose.yml / 配置文件
@@ -105,9 +104,8 @@ bash tests/deployment.sh
 
 | 工作流 | Release 标签 | 产物内容 |
 |---|---|---|
-| [.github/workflows/build-nginx.yml](.github/workflows/build-nginx.yml) | `pkg-nginx` | 独立 Nginx（`OpenSSL 3`、`HTTP/3`、`Brotli`、`Zstd`、`headers-more`）、`VERSION`、`SHA256SUMS.txt` |
-| [.github/workflows/build-php.yml](.github/workflows/build-php.yml) | `pkg-php-{8.3,8.4,8.5,8.6}` | 独立 PHP-FPM/CLI（保留 `phpize`、`php-config`、`include/` 供 PIE 使用）、`VERSION`、`SHA256SUMS.txt` |
-| [.github/workflows/release.yml](.github/workflows/release.yml) | `v*`（如 `v0.0.1`） | `store.tar.gz`、`SHA256SUMS.txt`（可选 `store.sig`、`store.pub`） |
+| [.github/workflows/build-nginx.yml](.github/workflows/build-nginx.yml) | `pkg-nginx-{1.28.3,1.30.9,1.31.11}` | 独立 Nginx（`OpenSSL 3`、`HTTP/3`、`Brotli`、`Zstd`、`headers-more`）、`VERSION`、`SHA256SUMS.txt` |
+| [.github/workflows/build-php.yml](.github/workflows/build-php.yml) | `pkg-php-{8.2.37,8.3.38,8.4.29,8.5.14,8.6.1}` | 独立 PHP-FPM/CLI（保留 `phpize`、`php-config`、`include/` 供 PIE 使用）、`VERSION`、`SHA256SUMS.txt` |
 
 ---
 

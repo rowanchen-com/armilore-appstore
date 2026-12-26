@@ -1,9 +1,0 @@
-version: "0.6.84"
-image: "t8y2/dbx:0.6.84"
-default_port: 4224
-default_bind: "127.0.0.1"
-mounts:
-  - ./data:/app/data
-  - ./backups:/app/backups
-  - ./logs:/app/logs
-files: ["docker-compose.yml"]
