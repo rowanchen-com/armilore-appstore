@@ -4,8 +4,15 @@ cd "$(dirname "$0")/../apps"
 source ./shared/scripts/deploy.sh
 root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
+active=1
 systemctl() {
-    if [[ $1 == restart && $(cat "$root/server/VERSION") == new && $fault == restart ]]; then return 1; fi
+    case "$1" in
+        stop) active=0 ;;
+        is-active) (( active == 1 )) || return 3 ;;
+        restart)
+            if [[ $(cat "$root/server/VERSION") == new && $fault == restart ]]; then return 1; fi
+            active=1 ;;
+    esac
     return 0
 }
 mkdir -p "$root/server"/{sbin,conf,logs}

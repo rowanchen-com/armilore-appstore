@@ -8,7 +8,11 @@ if [[ $# -gt 1 || ( $# -eq 1 && ! -f $1 ) ]]; then
 fi
 
 # Validate source paths and references before copying or signing anything.
-go run ./cmd/catalogcheck -panel "${ARMILORE_VERSION:-}" ./apps
+validator=(cargo run --locked --quiet --bin catalogcheck --)
+if [[ -n ${ARMILORE_VERSION:-} ]]; then
+    validator+=(--panel "$ARMILORE_VERSION")
+fi
+"${validator[@]}" ./apps
 
 umask 077
 mkdir -p dist

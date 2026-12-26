@@ -7,24 +7,31 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout armilore-appstore
-        uses: actions/checkout@v6
-
-      - name: Set up catalog validator
-        uses: actions/setup-go@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          go-version-file: go.mod
-          cache: true
+          persist-credentials: false
 
-      - name: Validate package layout, scripts, builders, icons & YAML syntax
+      - name: Check Rust catalog tooling
+        run: |
+          cargo fmt --all --check
+          cargo build --locked --bin catalogcheck
+
+      - name: Verify standalone release metadata
+        run: |
+          for product in nginx php mysql mariadb percona; do
+            cargo run --locked --quiet -- --matrix "$product" --require-source --select all apps
+          done
+
+      - name: Validate package layout, scripts, icons & YAML syntax
         run: |
           bash package.sh
-          for s in builders/*.sh; do
-            bash -n "$s"
-          done
           bash tests/container.sh
           bash tests/deployment.sh

@@ -1,7 +1,7 @@
 <h1 align="center">Armilore App Store</h1>
 
 <p align="center">
-  Armilore 官方应用商店目录、离线校验工具与预编译运行时构建仓库。
+  Armilore 官方轻量应用商店目录与离线校验仓库。
 </p>
 
 <p align="center">
@@ -20,24 +20,27 @@
 
 ## 简介
 
-`armilore-appstore` 维护 **[Armilore](https://github.com/rowanchen-com/armilore)** 面板使用的应用清单、生命周期脚本、Web 引擎模板以及预编译运行时构建流水线。安装商店目录包仅同步清单与脚本，不会在用户确认前自动安装任何服务。
+`armilore-appstore` 维护 **[Armilore](https://github.com/rowanchen-com/armilore)** 面板使用的应用清单、生命周期脚本与 Web 引擎模板。独立的 Nginx、PHP 和 MySQL 系列预编译二进制包托管于 **[armilore-packages](https://github.com/rowanchen-com/armilore-packages)**，同步商店时无需下载二进制包。
 
 - **单产品多部署模式**：支持多种部署方式的应用（如 `nginx`、`php`）共用同一个目录与卡片，在 `data.yml` 中声明默认 `deployment` 与可选 `alternatives`（`standalone` 独立安装或 `system` 系统软件包）。
 - **统一包格式**：所有应用统一采用 `data.yml`（`Schema v1`）、`run.sh`、`logo.svg` 或 `logo.png` 二选一、`README.md` 与 `README_en.md`，容器应用同时包含 Compose 编排模板与宿主机目录映射声明。
-- **离线强校验**：本地打包（`package.sh`）与 GitHub CI 共用 `cmd/catalogcheck`，发布前统一检查目录规则、SVG 与 PNG 图标规范、SemVer 兼容性、依赖/冲突图、模板文件、Compose 服务结构与 Shell 语法。
+- **离线强校验**：本地打包与 GitHub CI 共用 Rust 工具 `catalogcheck`，检查目录规则、SVG 与 PNG 图标、版本兼容性、依赖与冲突、模板文件和 Compose 服务结构。`package.sh` 还会在打包前通过 `bash -n` 检查 Shell 语法。
 
 ---
 
 ## 收录应用分类
 
-| 分类 | 应用包 | 部署模式 | 说明 |
+| 分类 | 应用包 | 部署模式 | 版本与说明 |
 |---|---|---|---|
-| **Web 服务** | `nginx` | `standalone`、`system` | 独立预编译 Nginx（`<根目录>/server/nginx`）或 Debian/Ubuntu 系统 Nginx（可选 ModSecurity + OWASP CRS） |
-| **运行环境** | `php` | `standalone`、`system` | 独立多版本 PHP-FPM（`8.3`–`8.6`，支持 PIE 扩展管理）或接入系统 PHP-FPM |
-| **运行环境** | `node`、`python`、`golang` | `system` | 系统语言运行环境管理 |
-| **数据库** | `postgresql`、`mysql`、`mariadb`、`redis` | `system` | 数据库与账号资源视图、单库备份恢复、Redis 巡检与 RDB 导出 |
-| **容器** | `docker`、`dbx` | `system`、`container` | Docker 引擎提供者与 `dbx` 容器应用（挂载至 `<根目录>/docker/apps/dbx/`） |
-| **证书与防火墙** | `certbot`、`iptables`、`ufw` | `system` | Certbot HTTP-01 客户端与可选 Debian/Ubuntu 防火墙软件包 |
+| **Web 服务** | `nginx` | `standalone`、`system` | 本机编译、预编译或系统服务 |
+| **运行环境** | `php` | `standalone`、`system` | `8.2.37`、`8.3.38`、`8.4.29`（默认）、`8.5.14`、`8.6.1` — 多版本独立 PHP-FPM + 官方 PIE 扩展管理器 |
+| **数据库** | `mysql` | `standalone`、`system` | 默认 8.4.13，独立版可选 8.0.46 和 9.7.4 |
+| **数据库** | `mariadb`、`percona` | `standalone` | Ubuntu 24.04 优先 Armilore 制品，缺包时本机编译 |
+| **数据库** | `postgresql` | `standalone` | Meson 构建，支持选装扩展和单库恢复 |
+| **缓存** | `redis`、`valkey`、`memcached` | `standalone` | 本机编译，默认监听回环地址 |
+| **数据库与搜索** | `mongodb`、`clickhouse`、`opensearch`、`elasticsearch` | `standalone` | 按平台下载版本目录中固定的上游制品 |
+| **数据库** | `mysql-docker` | `container` | `8.4.13`（默认）、`8.0.46` — 多实例 MySQL 容器部署（`<根目录>/docker/apps/mysql-docker/`） |
+| **容器** | `dbx` | `container` | `0.6.85`（默认）— 现代化 Web 数据库管理客户端（`<根目录>/docker/apps/dbx/`） |
 
 ---
 
@@ -70,7 +73,7 @@ apps/
     ├── README.md                   # 中文使用说明（面板抽屉内直接读取展示）
     ├── README_en.md                # 英文使用说明（面板抽屉内直接读取展示）
     ├── scripts/                    # 可选，应用私有脚本（standalone.sh、system.sh 等）
-    ├── templates/                  # 可选，Go text/template 模板（如 site.conf.tmpl）
+    ├── templates/                  # 可选，站点配置模板（如 site.conf.tmpl）
     └── versions/                   # 具体版本目录（如 nginx 1.30.9、php 8.2.37–8.6.1、mysql 8.4.13/8.0.46、dbx 0.6.85）
         └── <version>/
             ├── data.yml            # 版本元数据、files 列表及可选 release_tag
@@ -79,11 +82,11 @@ apps/
 
 ### 校验、打包与测试
 
-构建机需要 Go（匹配 `go.mod`）、`bash` 与 `tar`（目标 Linux 服务器安装已发布归档不依赖 Go）：
+构建机需要 Rust 1.89 或更高版本、Cargo、Bash 和 tar。校验器依赖由 `Cargo.lock` 锁定。首次构建需要下载依赖，校验清单本身不访问网络。已部署面板安装运行时无需 Rust 工具链。
 
 ```bash
 # 按 Schema v1 与面板版本 0.0.1 离线校验商店目录
-go run ./cmd/catalogcheck -panel 0.0.1 ./apps
+cargo run --locked --quiet -- --panel 0.0.1 ./apps
 
 # 打包未签名商店归档 -> dist/store.tar.gz
 bash package.sh
@@ -98,14 +101,28 @@ bash tests/deployment.sh
 
 ---
 
-## 构建流水线（GitHub Actions）
+## 预编译运行时分发
 
-独立预编译产物在 Debian 11（`glibc 2.31`）基线容器内分别构建原生 `amd64` 与 `arm64` 归档，并通过 `patchelf`（`RPATH=$ORIGIN/../lib`）打包非核心共享库依赖。
+[armilore-appstore](https://github.com/rowanchen-com/armilore-appstore) 提供清单、编译配方和生命周期脚本。Nginx 和 PHP 默认在本机编译，也可从 [armilore-packages](https://github.com/rowanchen-com/armilore-packages) 下载预编译包。数据库按引擎使用本机编译、预编译优先或上游二进制安装。
 
-| 工作流 | Release 标签 | 产物内容 |
-|---|---|---|
-| [.github/workflows/build-nginx.yml](.github/workflows/build-nginx.yml) | `pkg-nginx-{1.28.3,1.30.9,1.31.11}` | 独立 Nginx（`OpenSSL 3`、`HTTP/3`、`Brotli`、`Zstd`、`headers-more`）、`VERSION`、`SHA256SUMS.txt` |
-| [.github/workflows/build-php.yml](.github/workflows/build-php.yml) | `pkg-php-{8.2.37,8.3.38,8.4.29,8.5.14,8.6.1}` | 独立 PHP-FPM/CLI（保留 `phpize`、`php-config`、`include/` 供 PIE 使用）、`VERSION`、`SHA256SUMS.txt` |
+源码的 `source_sha256` 和上游二进制的 `sources.ini` 位于各自版本目录。原生服务使用 systemd。编译会安装依赖。升级先暂存新程序，再为有状态服务停机复制数据。勾选升级备份时另存持久归档。配置、快照和导出文件可能包含凭据。
+
+```bash
+cargo run --locked --quiet -- --matrix nginx --require-source --select default apps
+cargo run --locked --quiet -- --matrix php --require-source --select all apps
+```
+
+安装脚本按文件名查找 Release 中的 `SHA256SUMS.txt` 条目，校验通过后才解压，并检查包内版本与可执行程序。PHP 仅在安装扩展时按需下载 PIE。
+
+如需更换公开的 GitHub 制品仓库或使用可信 HTTPS 镜像，可用 `systemctl edit armilore.service` 配置**面板服务的环境变量**，保存后重启该服务。只保留需要的配置行。安装面板时在终端设置的变量不会自动传入长期运行的服务。
+
+```ini
+[Service]
+Environment="ARMILORE_PACKAGES_REPO=rowanchen-com/armilore-packages"
+Environment="ARMILORE_MIRROR=https://mirror.example"
+```
+
+镜像按 `https://mirror.example/https://github.com/...` 格式接收完整原始地址，也用于下载 PIE。商店的 Git 同步地址独立配置。
 
 ---
 

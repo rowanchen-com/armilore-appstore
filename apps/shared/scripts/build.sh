@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Only install a toolchain after the operator has selected a source build.
+build_deps() (
+    local product="$1" family
+    family="$(armilore_pkg_family)"
+    local -a apt=(build-essential ca-certificates curl git pkg-config xz-utils bzip2 perl)
+    local -a rpm=(gcc gcc-c++ make ca-certificates curl git pkgconf-pkg-config xz bzip2 perl)
+    case "$product" in
+        nginx)
+            apt+=(cmake libzstd-dev)
+            rpm+=(cmake libzstd-devel)
+            if [[ ${ARG_PROFILE:-} == extended ]]; then
+                apt+=(libxml2-dev libxslt1-dev libgd-dev)
+                rpm+=(libxml2-devel libxslt-devel gd-devel)
+            fi ;;
+        php)
+            apt+=(autoconf bison re2c libssl-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev
+                libonig-dev libpng-dev libjpeg-dev libwebp-dev libfreetype6-dev libicu-dev
+                libzip-dev libpq-dev libsodium-dev libxslt1-dev libbz2-dev libgmp-dev libreadline-dev zlib1g-dev)
+            rpm+=(autoconf bison re2c openssl-devel libcurl-devel libxml2-devel sqlite-devel oniguruma-devel
+                libpng-devel libjpeg-turbo-devel libwebp-devel freetype-devel libicu-devel libzip-devel
+                libpq-devel libsodium-devel libxslt-devel bzip2-devel gmp-devel readline-devel zlib-devel)
+            if [[ ${ARG_PROFILE:-} == extended ]]; then apt+=(libavif-dev libsystemd-dev); rpm+=(libavif-devel systemd-devel); fi ;;
+        mysql|percona|mariadb)
+            apt+=(cmake ninja-build bison libncurses-dev libssl-dev libaio-dev libtirpc-dev libudev-dev
+                libldap-dev libsasl2-dev libkrb5-dev libreadline-dev libcurl4-openssl-dev libxml2-dev
+                libpcre2-dev libnuma-dev zlib1g-dev liblz4-dev libzstd-dev libevent-dev libbz2-dev liblzma-dev libsystemd-dev rpcsvc-proto)
+            rpm+=(cmake ninja-build bison ncurses-devel openssl-devel libaio-devel libtirpc-devel
+                libudev-devel openldap-devel cyrus-sasl-devel krb5-devel readline-devel libcurl-devel
+                libxml2-devel pcre2-devel numactl-devel zlib-devel lz4-devel libzstd-devel libevent-devel
+                bzip2-devel xz-devel systemd-devel rpcgen rpcsvc-proto) ;;
+        postgresql)
+            apt+=(meson ninja-build bison flex gettext libreadline-dev libssl-dev zlib1g-dev liblz4-dev libzstd-dev
+                libicu-dev libcurl4-openssl-dev libsystemd-dev libxml2-dev libxslt1-dev liburing-dev)
+            rpm+=(meson ninja-build bison flex gettext readline-devel openssl-devel zlib-devel lz4-devel libzstd-devel
+                libicu-devel libcurl-devel systemd-devel libxml2-devel libxslt-devel liburing-devel) ;;
+        redis|valkey) apt+=(libsystemd-dev libssl-dev); rpm+=(systemd-devel openssl-devel) ;;
+        memcached) apt+=(libevent-dev libssl-dev libsasl2-dev); rpm+=(libevent-devel openssl-devel cyrus-sasl-devel) ;;
+        *) exit 2 ;;
+    esac
+    # Serialize the host package managers across independent app tasks.
+    exec 8>"$ARMILORE_TMP_DIR/build-deps.lock"
+    flock -w 600 8
+    case "$family" in
+        apt)
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-remove --no-install-recommends "${apt[@]}" ;;
+        dnf) dnf install -y "${rpm[@]}" ;;
+        *) echo "Source builds require apt or dnf" >&2; exit 1 ;;
+    esac
+)
+
+# Compile outside the live installation under a dedicated unprivileged systemd identity.
+# The root-owned recipes are copied from the same pinned catalog snapshot as run.sh.
+host_compile() (
+    local product="$1" version="$2" dest="$3" arch="$4" recipe="$1" prefix="$1"
+    local jobs=1 free available required=2048 scratch unit
+    [[ ${ARMILORE_SOURCE_SHA256:-} =~ ^[0-9a-f]{64}$ ]] || { echo "Missing pinned source digest. Update the panel and catalog." >&2; exit 2; }
+    case "$product" in
+        mysql|mariadb|percona) recipe=sql; required=20480 ;;
+        postgresql|redis|valkey|memcached) recipe=service ;;
+        nginx) ;;
+        php) prefix="php-$version"; required=4096 ;;
+        *) exit 2 ;;
+    esac
+    [[ $product == nginx ]] || prefix="$product-$version"
+    free="$(df -Pm /var/tmp | awk 'NR==2 {print $4}')"
+    available="$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)"
+    (( free >= required )) || { echo "Need at least $required MiB free in /var/tmp" >&2; exit 1; }
+    local per_job=900
+    if [[ $recipe == sql ]]; then
+        per_job=2800
+        (( available >= per_job )) || { echo "Insufficient available RAM for SQL compilation. Select a prebuilt package." >&2; exit 1; }
+    fi
+    jobs=$((available / per_job))
+    (( jobs > 0 )) || jobs=1
+    (( jobs <= 8 )) || jobs=8
+    (( jobs <= $(nproc) )) || jobs="$(nproc)"
+    echo "[build] $product $version, $jobs parallel jobs"
+    build_deps "$product" </dev/null
+    scratch="$(mktemp -d /var/tmp/armilore-build-XXXXXXXX)"
+    unit="armilore-build-${scratch##*-}"
+    trap 'systemctl stop "$unit.service" >/dev/null 2>&1 || true; rm -rf -- "${scratch:?}"' EXIT
+    trap 'exit 143' INT TERM
+    install -m 0644 ../shared/scripts/compile-{common,"$recipe"}.sh "$scratch/"
+    if ! id armilore-build >/dev/null 2>&1; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin armilore-build || id armilore-build >/dev/null
+    fi
+    [[ $(id -u armilore-build) != 0 ]]
+    chmod 711 "$scratch"
+    install -d -o armilore-build -m 0700 "$scratch/work"
+    systemd-run --quiet --wait --pipe --collect --unit="$unit" \
+        -p User=armilore-build -p NoNewPrivileges=yes -p PrivateTmp=no -p ProtectSystem=strict \
+        -p "ReadWritePaths=$scratch/work" -p "WorkingDirectory=$scratch/work" \
+        -p RuntimeMaxSec=20000 -p KillMode=control-group \
+        /usr/bin/env "TMPDIR=$scratch/work" "HOME=$scratch/work" \
+        "SOURCE_SHA256=$ARMILORE_SOURCE_SHA256" "TARGET_ARCH=$arch" "PRODUCT=$product" \
+        "NGINX_VERSION=$version" "PHP_SERIES=$version" "VERSION=$version" "JOBS=$jobs" \
+        "PG_MODULES=${ARG_EXTENSIONS:-}" "BUILD_PROFILE=${ARG_PROFILE:-standard}" "ARMILORE_MIRROR=${ARMILORE_MIRROR:-}" \
+        /bin/bash "$scratch/compile-$recipe.sh" </dev/null
+    local built="$scratch/work/out/$prefix-linux-$arch.tar.gz"
+    [[ -f $built && -s $built && ! -L $built && $(realpath -e "$built") == "$built" ]]
+    cp -- "$built" "$dest"
+)
+
+resolve_profile() {
+    ARG_PROFILE="${ARG_PROFILE:-standard}"
+    if [[ $ARG_PROFILE == keep ]]; then
+        ARG_PROFILE=standard
+        if [[ -s $1/PROFILE ]]; then ARG_PROFILE="$(<"$1/PROFILE")"; fi
+    fi
+    [[ $ARG_PROFILE == standard || $ARG_PROFILE == extended ]] || return 2
+}
+
+runtime_archive() {
+    local product="$1" version="$2" arch="$3" tag="$4" dest="$5" name="$1-$2-linux-$3.tar.gz"
+    if [[ $product == nginx ]]; then name="nginx-linux-$arch.tar.gz"; fi
+    case "${ARG_BUILD:-source}" in
+        source) host_compile "$product" "$version" "$dest" "$arch" ;;
+        prebuilt)
+            [[ ${ARG_PROFILE:-standard} == standard ]] || { echo "Extended modules require a source build" >&2; return 2; }
+            armilore_fetch_verified "$tag" "$name" "$dest" ;;
+        *) return 2 ;;
+    esac
+}

@@ -1,11 +1,17 @@
 # MySQL
 
-Manage local MySQL databases, accounts, grants and SQL exports using the distribution mysql-server package.
+Automatic mode prefers an Armilore build on Ubuntu 24.04. A missing release (HTTP 404) or another distribution selects a source build. Allow at least 20 GiB of temporary space and 2800 MiB of available RAM.
 
-## Usage
+## Standalone installation
 
-Verify the package source and local administrator access. Restore individual exports into an empty schema. Restore full exports manually. Keep MySQL and MariaDB data directories separate.
+Default version `8.4.13` · `127.0.0.1:3306` · `armilore-mysql.service`
 
-## Platforms
+The local administrator connects over a dedicated socket. Give each SQL server a separate port and data directory.
 
-Uses APT on Debian or Ubuntu. Available versions depend on the configured repositories.
+## Maintenance
+
+Use full exports and individual dumps. Restore an individual dump into an empty database. Dropping a database first saves a dump. Use a logical migration for a different series.
+
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/mysql/`
+
+System mode uses distribution packages and service names. Standalone paths and build options apply only to standalone mode.

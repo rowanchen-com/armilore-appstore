@@ -1,5 +1,7 @@
 # PHP
 
+Standalone installations compile from source by default. Standard modules are also available in prebuilt packages. Extended builds add AVIF, LiteSpeed, systemd. Upgrades keep the selected profile by default.
+
 Standalone PHP supports co-installed FPM versions and PIE extensions. System mode discovers distribution FPM services and sockets.
 
 ## Usage

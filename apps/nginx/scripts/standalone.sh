@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source ../shared/scripts/deploy.sh
+source ../shared/scripts/build.sh
 
 NGINX_DIR="${ARMILORE_SERVER_DIR}/nginx"
 NGINX_BIN="${NGINX_DIR}/sbin/nginx"
@@ -7,6 +8,9 @@ NGINX_CONF="${NGINX_DIR}/conf/nginx.conf"
 UNIT_NAME="armilore-nginx.service"
 UNIT_FILE="/etc/systemd/system/${UNIT_NAME}"
 RELEASE_TAG="${ARMILORE_RELEASE_TAG:-${ARMILORE_DEFAULT_TAG:-}}"
+if [[ -z $RELEASE_TAG && -n ${ARMILORE_APP_VERSION:-} ]]; then
+    RELEASE_TAG="pkg-nginx-$ARMILORE_APP_VERSION"
+fi
 
 nginx_cmd() {
     "$NGINX_BIN" -p "$NGINX_DIR" -c "$NGINX_CONF" "$@"
@@ -128,22 +132,33 @@ install_or_upgrade() (
     arch="$(armilore_arch)"
     if [[ $mode == install && -x $NGINX_BIN ]]; then echo 'Use upgrade for an installed server' >&2; exit 1; fi
     if [[ $mode == upgrade && ! -x $NGINX_BIN ]]; then echo 'Nginx has not been installed' >&2; exit 1; fi
-    armilore_ensure_web_user
-    mkdir -p "$ARMILORE_TMP_DIR" "$NGINX_DIR"
-    bundle="${ARMILORE_TMP_DIR}/nginx-linux-${arch}.tar.gz"
+    if [[ ! ${ARMILORE_APP_VERSION:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! -f versions/$ARMILORE_APP_VERSION/data.yml ]]; then
+        echo 'Undeclared Nginx version' >&2
+        exit 2
+    fi
+    mkdir -p "$ARMILORE_TMP_DIR"
     stage="$(mktemp -d "${ARMILORE_TMP_DIR}/nginx-stage-XXXXXX")"
-    trap 'rm -rf -- "${stage:-}" "${bundle:-}"' EXIT
+    bundle="$stage/.bundle.tar.gz"
+    trap 'rm -rf -- "${stage:?}"' EXIT
 
     echo '[progress] 15'
-    armilore_fetch_verified "$RELEASE_TAG" "nginx-linux-${arch}.tar.gz" "$bundle"
+    resolve_profile "$NGINX_DIR"
+    runtime_archive nginx "$ARMILORE_APP_VERSION" "$arch" "$RELEASE_TAG" "$bundle"
 
     echo '[progress] 55'
-    tar -xzf "$bundle" -C "$stage"
-    test -x "$stage/sbin/nginx" || { echo "Invalid Nginx bundle: missing sbin/nginx" >&2; exit 1; }
-
-    test -n "$ARMILORE_APP_VERSION" && [[ $(cat "$stage/VERSION") == "$ARMILORE_APP_VERSION" ]] || { echo 'Nginx bundle version mismatch' >&2; exit 1; }
+    tar --no-same-owner -xzf "$bundle" -C "$stage"
+    [[ -x $stage/sbin/nginx && -s $stage/conf/mime.types && -f $stage/VERSION ]] || { echo 'Incomplete Nginx bundle' >&2; exit 1; }
+    local reported
+    reported="$("$stage/sbin/nginx" -v 2>&1)"
+    if [[ $(<"$stage/VERSION") != "$ARMILORE_APP_VERSION" || $reported != "nginx version: nginx/$ARMILORE_APP_VERSION" ]]; then
+        echo 'Nginx bundle version mismatch' >&2
+        exit 1
+    fi
+    armilore_ensure_web_user
+    mkdir -p "$NGINX_DIR"
     deployment_begin "$NGINX_DIR" "$UNIT_NAME" conf
-    deployment_swap sbin lib modules VERSION
+    printf '%s\n' "$ARG_PROFILE" > "$stage/PROFILE"
+    deployment_swap sbin lib modules VERSION PROFILE
 
     # Seed standard Nginx base files (mime.types, fastcgi_params, etc.) without overwriting user configs
     mkdir -p "${NGINX_DIR}/conf"

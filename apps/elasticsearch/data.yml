@@ -1,0 +1,95 @@
+schema_version: 1
+id: elasticsearch
+name: Elasticsearch
+version: "9.6.0"
+group: database
+kind: native
+deployment: standalone
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+lifecycle:
+  verify: installed
+  rollback: automatic
+  upgrade_scope: major
+homepage: "https://www.elastic.co/elasticsearch"
+description: {"zh-CN":"官方发行包和内置 JDK，单节点本机访问，使用 elastic 账号认证。","zh-TW":"官方發行套件與內建 JDK，單節點本機存取，使用 elastic 帳號驗證。","en":"Single-node upstream distribution with the bundled JDK, loopback HTTP and elastic authentication."}
+capabilities: [database.search]
+workbench:
+  service_units: [armilore-elasticsearch]
+  process_names: [java]
+  config_path: ${ARMILORE_ROOT}/server/elasticsearch/conf/search/elasticsearch.yml
+  log_path: ${ARMILORE_ROOT}/server/elasticsearch/logs/service.log
+mounts:
+  - host: ${ARMILORE_ROOT}/server/elasticsearch/data
+    description: {"zh-CN":"数据目录","zh-TW":"資料目錄","en":"Data directory"}
+  - host: ${ARMILORE_ROOT}/server/elasticsearch/logs
+    description: {"zh-CN":"服务日志","zh-TW":"服務日誌","en":"Service logs"}
+actions:
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+    fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+      - key: port
+        label: {"zh-CN":"服务端口","zh-TW":"服務連接埠","en":"Service port"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,4}"
+        default: "9200"
+      - key: heap
+        label: {"zh-CN":"JVM 堆内存 (MiB)","zh-TW":"JVM 堆積記憶體 (MiB)","en":"JVM heap (MiB)"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{2,4}"
+        default: "1024"
+        hint: {"zh-CN":"512 至 31744，另预留系统内存。","zh-TW":"512 至 31744，另預留系統記憶體。","en":"512 to 31744. Reserve memory for the OS."}
+      - key: password
+        label: {"zh-CN":"初始密码","zh-TW":"初始密碼","en":"Initial password"}
+        type: password
+        required: true
+        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -。保留数据重装沿用原密码。","zh-TW":"12–100 位，可用字母、數字和 _ ! @ % + = . : -。重裝沿用原密碼。","en":"12–100 characters from letters, digits and _ ! @ % + = . : - . Retained data keeps the old password."}
+  - id: upgrade
+    label: {"zh-CN":"升级或重新构建","zh-TW":"升級或重新建置","en":"Upgrade or rebuild"}
+    destructive: true
+    fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+  - id: info
+    label: {"zh-CN":"资源与状态","zh-TW":"資源與狀態","en":"Resources and status"}
+  - id: stats
+    label: {"zh-CN":"运行统计","zh-TW":"執行統計","en":"Statistics"}
+  - id: backup
+    label: {"zh-CN":"停机备份（含配置）","zh-TW":"停機備份（含設定）","en":"Offline backup with configuration"}
+    destructive: true
+  - id: restore
+    destructive: true
+    label: {"zh-CN":"停机恢复数据与配置","zh-TW":"停機還原資料與設定","en":"Offline restore of data and configuration"}
+    fields:
+      - key: archive
+        label: {"zh-CN":"同版本备份文件名","zh-TW":"同版本備份檔名","en":"Backup filename for this version"}
+        type: text
+        required: true
+        pattern: 'elasticsearch-[0-9]{8}-[0-9]{6}-[0-9]{9}\.tar\.gz'
+        hint: {"zh-CN":"填入备份任务输出的文件名，不含路径。将覆盖当前数据和密码。","zh-TW":"填入備份工作輸出的檔名，不含路徑。將覆蓋目前資料與密碼。","en":"Use the filename from the backup log without its path. Current data and passwords will be replaced."}
+  - id: start
+    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+  - id: restart
+    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    destructive: true
+  - id: stop
+    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    destructive: true
+  - id: logs
+    label: {"zh-CN":"日志","zh-TW":"日誌","en":"Logs"}
+  - id: uninstall
+    label: {"zh-CN":"卸载（保留数据目录）","zh-TW":"解除安裝（保留資料目錄）","en":"Uninstall (Keep Data)"}
+    destructive: true

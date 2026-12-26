@@ -10,10 +10,11 @@ compatibility:
   os: [linux]
   architectures: [amd64, arm64]
 lifecycle:
-  verify: running
+  verify: installed
   rollback: automatic
+  upgrade_scope: series
 homepage: "https://www.mysql.com/"
-description: {"zh-CN":"独立原生 MySQL（官方 Linux 预编译版 8.4.13 / 8.0.46，兼容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里云 / Rocky），支持性能调优、建库授权与热备份。","zh-TW":"獨立原生 MySQL（官方 Linux 預編譯版 8.4.13 / 8.0.46，相容 Debian 11–13 / Ubuntu / OpenCloudOS / 阿里雲 / Rocky），支援效能調校、建庫授權與熱備份。","en":"Standalone native MySQL (official Linux Generic binaries 8.4.13 / 8.0.46, compatible across Debian 11–13, Ubuntu, OpenCloudOS, Alibaba Cloud Linux, and Rocky/Alma) with tuning, user grants, and backups."}
+description: {"zh-CN":"独立原生 MySQL，支持预编译安装、本机编译、配置调优、账号授权、全库和单库备份。","zh-TW":"獨立原生 MySQL，支援預編譯安裝、本機編譯、設定調校、帳號授權、全庫和單庫備份。","en":"Native MySQL with prebuilt and source installation, tuning, grants, and full or single-database backups."}
 capabilities: [database.sql]
 workbench:
   service_units: [armilore-mysql]
@@ -81,6 +82,22 @@ actions:
   - id: install
     label: {"zh-CN":"安装 MySQL","zh-TW":"安裝 MySQL","en":"Install MySQL"}
     fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+      - key: build
+        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
+        type: select
+        options: [auto, source, prebuilt]
+        default: auto
+        required: true
+        display:
+          auto: {"zh-CN":"优先预编译，缺包时编译源码","zh-TW":"優先預編譯，缺套件時編譯原始碼","en":"Prefer prebuilt, compile if absent"}
+          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
+          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+        hint: {"zh-CN":"预编译面向 Ubuntu 24.04。源码构建需要至少 20 GiB 临时空间和 2800 MiB 可用内存。","zh-TW":"預編譯適用 Ubuntu 24.04。原始碼建置需至少 20 GiB 暫存空間與 2800 MiB 可用記憶體。","en":"Prebuilt for Ubuntu 24.04. Building requires 20 GiB of scratch space and 2800 MiB of available RAM."}
       - key: bind
         label: {"zh-CN":"监听地址","zh-TW":"監聽位址","en":"Bind Address"}
         type: select
@@ -105,6 +122,23 @@ actions:
   - id: upgrade
     destructive: true
     label: {"zh-CN":"升级 MySQL 版本","zh-TW":"升級 MySQL 版本","en":"Upgrade MySQL"}
+    fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+      - key: build
+        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
+        type: select
+        options: [auto, source, prebuilt]
+        default: auto
+        required: true
+        display:
+          auto: {"zh-CN":"优先预编译，缺包时编译源码","zh-TW":"優先預編譯，缺套件時編譯原始碼","en":"Prefer prebuilt, compile if absent"}
+          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
+          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+        hint: {"zh-CN":"预编译面向 Ubuntu 24.04。源码构建需要至少 20 GiB 临时空间和 2800 MiB 可用内存。","zh-TW":"預編譯適用 Ubuntu 24.04。原始碼建置需至少 20 GiB 暫存空間與 2800 MiB 可用記憶體。","en":"Prebuilt for Ubuntu 24.04. Building requires 20 GiB of scratch space and 2800 MiB of available RAM."}
   - id: list
     label: {"zh-CN":"数据库列表","zh-TW":"資料庫列表","en":"List databases"}
   - id: users

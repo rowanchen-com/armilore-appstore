@@ -71,9 +71,60 @@ messages:
 actions:
   - id: install
     label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+    fields:
+      - key: build
+        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
+        type: select
+        options: [source, prebuilt]
+        default: source
+        required: true
+        display:
+          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
+          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+      - key: profile
+        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        type: select
+        options: [keep, standard, extended]
+        default: keep
+        required: true
+        display:
+          keep: {"zh-CN":"沿用当前模块组合","zh-TW":"沿用目前模組組合","en":"Keep current modules"}
+          standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
+          extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
+        hint: {"zh-CN":"扩展组合包含 DAV, cache purge, image filter","zh-TW":"擴充組合包含 DAV, cache purge, image filter","en":"Extended modules include DAV, cache purge, image filter"}
+      - key: version
+        label: {"zh-CN":"Nginx 版本","zh-TW":"Nginx 版本","en":"Nginx version"}
+        type: select
+        choices: catalog/versions
+        required: true
   - id: upgrade
     destructive: true
-    label: {"zh-CN":"升级预编译包","zh-TW":"升級預編譯套件","en":"Upgrade Prebuilt"}
+    label: {"zh-CN":"升级或重新构建","zh-TW":"升級或重新建置","en":"Upgrade or rebuild"}
+    fields:
+      - key: build
+        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
+        type: select
+        options: [source, prebuilt]
+        default: source
+        required: true
+        display:
+          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
+          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+      - key: profile
+        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        type: select
+        options: [standard, extended]
+        default: standard
+        required: true
+        display:
+          standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
+          extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
+        hint: {"zh-CN":"扩展组合包含 DAV, cache purge, image filter","zh-TW":"擴充組合包含 DAV, cache purge, image filter","en":"Extended modules include DAV, cache purge, image filter"}
+      - key: version
+        label: {"zh-CN":"Nginx 版本","zh-TW":"Nginx 版本","en":"Nginx version"}
+        type: select
+        choices: catalog/versions
+        required: true
   - id: start
     label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
   - id: reload

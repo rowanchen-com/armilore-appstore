@@ -1,0 +1,75 @@
+schema_version: 1
+id: memcached
+name: Memcached
+version: "1.6.47"
+group: database
+kind: native
+deployment: standalone
+compatibility:
+  min_panel: "0.0.1"
+  os: [linux]
+  architectures: [amd64, arm64]
+lifecycle:
+  verify: installed
+  rollback: automatic
+  upgrade_scope: major
+homepage: "https://memcached.org/"
+description: {"zh-CN":"本机内存缓存，关闭 UDP。未启用认证，重启后缓存清空。","zh-TW":"本機記憶體快取，關閉 UDP。未啟用驗證，重新啟動後清空。","en":"Loopback-only volatile cache with UDP disabled. Local clients are unauthenticated. Restarting clears all items."}
+capabilities: [database.kv]
+workbench:
+  service_units: [armilore-memcached]
+  process_names: [memcached]
+  config_path: ${ARMILORE_ROOT}/server/memcached/conf/memcached.env
+  log_path: ${ARMILORE_ROOT}/server/memcached/logs/service.log
+mounts:
+  - host: ${ARMILORE_ROOT}/server/memcached/data
+    description: {"zh-CN":"数据目录","zh-TW":"資料目錄","en":"Data directory"}
+  - host: ${ARMILORE_ROOT}/server/memcached/logs
+    description: {"zh-CN":"服务日志","zh-TW":"服務日誌","en":"Service logs"}
+actions:
+  - id: install
+    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+    fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+      - key: port
+        label: {"zh-CN":"服务端口","zh-TW":"服務連接埠","en":"Service port"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,4}"
+        default: "11211"
+      - key: memory
+        label: {"zh-CN":"内存上限 (MiB)","zh-TW":"記憶體上限 (MiB)","en":"Memory limit (MiB)"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,5}"
+        default: "256"
+  - id: upgrade
+    label: {"zh-CN":"升级或重新构建","zh-TW":"升級或重新建置","en":"Upgrade or rebuild"}
+    destructive: true
+    fields:
+      - key: version
+        label: {"zh-CN":"版本","zh-TW":"版本","en":"Version"}
+        type: select
+        choices: catalog/versions
+        required: true
+  - id: info
+    label: {"zh-CN":"资源与状态","zh-TW":"資源與狀態","en":"Resources and status"}
+  - id: stats
+    label: {"zh-CN":"运行统计","zh-TW":"執行統計","en":"Statistics"}
+  - id: start
+    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+  - id: restart
+    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    destructive: true
+  - id: stop
+    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    destructive: true
+  - id: logs
+    label: {"zh-CN":"日志","zh-TW":"日誌","en":"Logs"}
+  - id: uninstall
+    label: {"zh-CN":"卸载（保留数据目录）","zh-TW":"解除安裝（保留資料目錄）","en":"Uninstall (Keep Data)"}
+    destructive: true

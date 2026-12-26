@@ -6,7 +6,7 @@ umask 022
 # Unified Armilore root (defaults to /opt/armilore):
 #   panel/   server/   docker/   sites/   backup/
 ARMILORE_ROOT="${ARMILORE_ROOT:-/opt/armilore}"
-ARMILORE_PACKAGES_REPO="${ARMILORE_PACKAGES_REPO:-rowanchen-com/armilore-appstore}"
+ARMILORE_PACKAGES_REPO="${ARMILORE_PACKAGES_REPO:-rowanchen-com/armilore-packages}"
 ARMILORE_MIRROR="${ARMILORE_MIRROR:-}"
 
 ARMILORE_PANEL_DIR="${ARMILORE_ROOT}/panel"
@@ -70,12 +70,13 @@ armilore_web_group() {
 
 armilore_download_url() {
     local tag="$1" file="$2"
-    local origin="https://github.com/${ARMILORE_PACKAGES_REPO}/releases/download/${tag}/${file}"
-    if [[ -n $ARMILORE_MIRROR ]]; then
-        printf '%s/%s\n' "${ARMILORE_MIRROR%/}" "$origin"
-    else
-        printf '%s\n' "$origin"
+    if [[ ! $ARMILORE_PACKAGES_REPO =~ ^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ||
+          ! $tag =~ ^pkg-[a-zA-Z0-9_.-]{1,124}$ || $tag == *..* || $tag == *. || $tag == *.lock ||
+          ! $file =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ || $file == *..* ]]; then
+        echo "Invalid package repository, release tag or asset name" >&2
+        return 2
     fi
+    armilore_raw_url "https://github.com/${ARMILORE_PACKAGES_REPO}/releases/download/${tag}/${file}"
 }
 
 armilore_raw_url() {
@@ -87,34 +88,41 @@ armilore_raw_url() {
     fi
 }
 
-# Downloads <file> from GitHub Release <tag> and verifies its SHA-256 against SHA256SUMS.txt.
+# Only a single, exact SHA256SUMS entry may authorize the requested archive.
 armilore_fetch_verified() (
     local tag="$1" file="$2" dest="$3"
     local work sums_url file_url expected
-    work="$(mktemp -d "${ARMILORE_TMP_DIR}/dl-XXXXXX")"
-    trap 'rm -rf -- "${work:-}"' EXIT
+    local -a fetch=(curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 15 --retry-max-time 480)
+    sums_url="$(armilore_download_url "$tag" SHA256SUMS.txt)" || exit 2
+    file_url="$(armilore_download_url "$tag" "$file")" || exit 2
+    work="$(mktemp -d "${ARMILORE_TMP_DIR}/dl-XXXXXX")" || exit 1
+    trap 'rm -rf -- "${work:?}"' EXIT
 
-    sums_url="$(armilore_download_url "$tag" "SHA256SUMS.txt")"
-    file_url="$(armilore_download_url "$tag" "$file")"
-
-    echo "Fetching checksum manifest: $sums_url"
-    if ! curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 15 "$sums_url" -o "$work/SHA256SUMS.txt"; then
-        echo "Failed to fetch $tag/SHA256SUMS.txt from ${ARMILORE_PACKAGES_REPO}." >&2
-        echo "Hint: Run the prebuilt release workflow or place local bundles before installing." >&2
+    echo "Fetching ${ARMILORE_PACKAGES_REPO} release $tag"
+    if ! "${fetch[@]}" --max-time 45 --max-filesize 65536 "$sums_url" -o "$work/SHA256SUMS.txt"; then
+        echo "Could not fetch $tag/SHA256SUMS.txt. Check the network, mirror and published release in ${ARMILORE_PACKAGES_REPO}." >&2
+        exit 1
+    fi
+    if ! expected="$(awk -v f="$file" '
+        { sub(/\r$/, "") }
+        $2 == f || $2 == ("*" f) {
+            matches++
+            if (NF != 2 || length($1) != 64 || $1 !~ /^[a-fA-F0-9]+$/) exit 1
+            print $1
+        }
+        END { if (matches != 1) exit 1 }
+    ' "$work/SHA256SUMS.txt")"; then
+        echo "Missing, duplicate or malformed checksum for $file in $tag/SHA256SUMS.txt" >&2
         exit 1
     fi
 
-    expected="$(awk -v f="$file" '$2 == f || $2 == ("*" f) { print $1; exit }' "$work/SHA256SUMS.txt")"
-    if [[ -z $expected ]]; then
-        echo "Checksum entry for $file not found in $tag/SHA256SUMS.txt" >&2
+    echo "Downloading $file"
+    if ! "${fetch[@]}" --max-time 600 "$file_url" -o "$work/$file"; then
+        echo "Cannot download $tag/$file from ${ARMILORE_PACKAGES_REPO}" >&2
         exit 1
     fi
-
-    echo "Downloading prebuilt bundle: $file"
-    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 "$file_url" -o "$work/$file"
-
-    (cd "$work" && printf '%s  %s\n' "$expected" "$file" | sha256sum -c -)
-    mv -f "$work/$file" "$dest"
+    (cd "$work" && printf '%s  %s\n' "$expected" "$file" | sha256sum -c -) || exit 1
+    mv -f -- "$work/$file" "$dest"
 )
 
 armilore_ensure_web_user() {
@@ -135,7 +143,7 @@ armilore_symlink() {
 
 # Installs or updates official PHP Installer for Extensions (PIE: https://github.com/php/pie)
 # strictly inside ${ARMILORE_ROOT}/panel/tools/pie (zero /usr/local pollution).
-armilore_ensure_pie() {
+armilore_ensure_pie() (
     local pie_bin="${ARMILORE_TOOLS_DIR}/pie"
     mkdir -p "$ARMILORE_TOOLS_DIR" "$ARMILORE_TMP_DIR"
     if [[ -x $pie_bin && ${FORCE_PIE_UPDATE:-0} != 1 ]]; then
@@ -144,11 +152,12 @@ armilore_ensure_pie() {
     local pie_url tmp_pie
     pie_url="$(armilore_raw_url "https://github.com/php/pie/releases/latest/download/pie.phar")"
     tmp_pie="$(mktemp "${ARMILORE_TMP_DIR}/pie-XXXXXX.phar")"
+    trap 'rm -f -- "$tmp_pie"' EXIT
     echo "Installing official PHP PIE extension manager -> $pie_bin"
-    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --connect-timeout 20 "$pie_url" -o "$tmp_pie"
+    curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 20 --max-time 120 "$pie_url" -o "$tmp_pie"
     chmod 755 "$tmp_pie"
     mv -f "$tmp_pie" "$pie_bin"
-}
+)
 
 # Ensures minimal build toolchain for PIE when compiling source-only Packagist extensions.
 armilore_ensure_build_tools() {

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 source ../shared/scripts/deploy.sh
+source ../shared/scripts/build.sh
 
 SUPPORTED_VERSIONS=()
 for manifest in versions/*/data.yml; do
@@ -151,6 +152,7 @@ pie_install_list() {
     local ver="$1" csv="$2" dir ext_dir
     dir="$(php_dir "$ver")"
     ext_dir="$("${dir}/bin/php-config" --extension-dir)"
+    mkdir -p "$ext_dir"
     armilore_ensure_pie
     armilore_ensure_build_tools
 
@@ -167,8 +169,8 @@ pie_install_list() {
         if ! PHP_INI_SCAN_DIR="${dir}/etc/conf.d" "${dir}/bin/php" -c "${dir}/etc/php.ini" \
             "${ARMILORE_TOOLS_DIR}/pie" install --no-interaction --skip-enable-extension \
             --with-php-config="${dir}/bin/php-config" "$pkg"; then
-            echo "[warning] ${pkg} install_failed"
-            continue
+            echo "${pkg} install_failed" >&2
+            return 1
         fi
         after="$(find "$ext_dir" -maxdepth 1 -type f -name '*.so' -printf '%f\n' 2>/dev/null | sort)"
         new_so="$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
@@ -181,6 +183,7 @@ pie_install_list() {
             [[ -f "${ext_dir}/${guess}.so" ]] && new_so="${guess}.so"
         fi
 
+        [[ -n $new_so ]] || { echo "PIE did not install a loadable module for $pkg" >&2; return 1; }
         while IFS= read -r so; do
             [[ -z $so ]] && continue
             local stem="${so%.so}"
@@ -197,32 +200,39 @@ install_or_upgrade_php() (
     is_supported_ver "$ver" || { echo "Unsupported PHP series: ${ver} (available: ${SUPPORTED_VERSIONS[*]})" >&2; exit 2; }
     dir="$(php_dir "$ver")"
     arch="$(armilore_arch)"
-    tag="${ARMILORE_RELEASE_TAG:?Missing release metadata}"
+    tag="${ARMILORE_RELEASE_TAG:-pkg-php-${ver}}"
+    [[ ${ARMILORE_APP_VERSION:-$ver} == "$ver" ]] || { echo "PHP selection mismatch" >&2; exit 2; }
 
     if [[ $mode == install && -x "$dir/sbin/php-fpm" ]]; then echo "PHP $ver already installed" >&2; exit 1; fi
     if [[ $mode == upgrade && ! -x "$dir/sbin/php-fpm" ]]; then echo "PHP $ver is not installed" >&2; exit 1; fi
-    armilore_ensure_web_user
-    mkdir -p "$ARMILORE_TMP_DIR" "$PHP_BASE" "$dir"
-    bundle="${ARMILORE_TMP_DIR}/php-${ver}-linux-${arch}.tar.gz"
+    mkdir -p "$ARMILORE_TMP_DIR"
     stage="$(mktemp -d "${ARMILORE_TMP_DIR}/php-${ver}-stage-XXXXXX")"
-    trap 'rm -rf -- "${stage:-}" "${bundle:-}"' EXIT
+    bundle="$stage/.bundle.tar.gz"
+    trap 'rm -rf -- "${stage:?}"' EXIT
 
     echo '[progress] 15'
-    armilore_fetch_verified "$tag" "php-${ver}-linux-${arch}.tar.gz" "$bundle"
+    resolve_profile "$dir"
+    runtime_archive php "$ver" "$arch" "$tag" "$bundle"
 
     echo '[progress] 50'
-    tar -xzf "$bundle" -C "$stage"
-    test -x "$stage/bin/php" && test -x "$stage/sbin/php-fpm" || { echo "Invalid PHP ${ver} bundle" >&2; exit 1; }
-
-    actual_full="$("$stage/bin/php" -n -r 'echo PHP_VERSION;')"
-    actual_minor="$("$stage/bin/php" -n -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
-    if [[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        [[ $actual_full == "$ver" ]] || { echo "PHP bundle version mismatch: expected $ver, got $actual_full" >&2; exit 1; }
-    else
-        [[ $actual_minor == "$ver" ]] || { echo "PHP bundle series mismatch: expected $ver, got $actual_minor" >&2; exit 1; }
+    tar --no-same-owner -xzf "$bundle" -C "$stage"
+    if [[ ! -x $stage/bin/php || ! -x $stage/sbin/php-fpm || ! -x $stage/bin/phpize ||
+          ! -x $stage/bin/php-config || ! -d $stage/include/php || ! -f $stage/VERSION ]]; then
+        echo "Incomplete PHP $ver bundle" >&2
+        exit 1
     fi
+    local actual_full fpm_version
+    actual_full="$("$stage/bin/php" -n -r 'echo PHP_VERSION;')"
+    fpm_version="$("$stage/sbin/php-fpm" -n -v)"
+    if [[ $actual_full != "$ver" || $(<"$stage/VERSION") != "$ver" || $fpm_version != "PHP $ver "* ]]; then
+        echo "PHP bundle version mismatch for $ver" >&2
+        exit 1
+    fi
+    armilore_ensure_web_user
+    mkdir -p "$dir"
     deployment_begin "$dir" "$(php_unit "$ver")" etc
-    deployment_swap bin sbin lib include share VERSION
+    printf '%s\n' "$ARG_PROFILE" > "$stage/PROFILE"
+    deployment_swap bin sbin lib include share VERSION PROFILE
     # Preserve locally compiled extensions when the ABI directory is unchanged.
     if [[ -d "$deployment_backup/lib/php/extensions" ]]; then
         for ext in "$deployment_backup"/lib/php/extensions/*/*.so; do
@@ -243,7 +253,6 @@ install_or_upgrade_php() (
     relocate_prefix "$ver"
     write_php_configs "$ver"
     write_php_unit "$ver"
-    armilore_ensure_pie
 
     echo '[progress] 80'
     php_fpm_cmd "$ver" -t
@@ -291,6 +300,7 @@ case "$1" in
                 for item in "${releases[@]}"; do
                     if [[ ${item%%=*} == "$v" ]]; then release_tag="${item#*=}"; break; fi
                 done
+                if [[ -z $release_tag ]] && is_supported_ver "$v"; then release_tag="pkg-php-$v"; fi
                 if [[ -z $release_tag ]]; then check=unknown; continue; fi
                 remote="$(curl --proto '=https' --proto-redir '=https' -fsSL --max-time 2 "$(armilore_download_url "$release_tag" VERSION)" 2>/dev/null | tr -d '\r\n' || true)"
                 if [[ -z $actual || -z $remote ]]; then
