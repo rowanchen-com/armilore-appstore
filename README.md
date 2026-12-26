@@ -1,9 +1,3 @@
-<p align="center">
-  <a href="https://github.com/rowanchen-com/armilore-appstore">
-    <img src=".github/assets/armilore.png" alt="Armilore App Store" width="84" />
-  </a>
-</p>
-
 <h1 align="center">Armilore App Store</h1>
 
 <p align="center">
