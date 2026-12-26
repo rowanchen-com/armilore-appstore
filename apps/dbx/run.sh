@@ -30,10 +30,13 @@ EOF
 
 APP_CATALOG_VERSION="${ARMILORE_APP_VERSION:-}"
 if [[ -z $APP_CATALOG_VERSION ]]; then
-    # Direct CLI calls may omit the resolved version when there is only one template.
-    templates=(versions/*/docker-compose.yml)
-    (( ${#templates[@]} == 1 )) && [[ -f ${templates[0]} ]] || exit 2
-    folder="${templates[0]%/*}"
-    APP_CATALOG_VERSION="${folder##*/}"
+    for manifest in versions/*/data.yml; do
+        if [[ -f $manifest ]] && grep -q '^default:[[:space:]]*true' "$manifest"; then
+            folder="${manifest%/*}"
+            APP_CATALOG_VERSION="${folder##*/}"
+            break
+        fi
+    done
+    APP_CATALOG_VERSION="${APP_CATALOG_VERSION:-0.6.85}"
 fi
 container_compose_app "$1" dbx "$SCRIPT_DIR/versions/$APP_CATALOG_VERSION/docker-compose.yml" "data,backups,logs"

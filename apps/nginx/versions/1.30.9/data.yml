@@ -1,0 +1,3 @@
+version: "1.30.9"
+default: true
+release_tag: "pkg-nginx-1.30.9"

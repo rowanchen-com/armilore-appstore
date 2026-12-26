@@ -214,8 +214,13 @@ install_or_upgrade_php() (
     tar -xzf "$bundle" -C "$stage"
     test -x "$stage/bin/php" && test -x "$stage/sbin/php-fpm" || { echo "Invalid PHP ${ver} bundle" >&2; exit 1; }
 
-    actual="$("$stage/bin/php" -n -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
-    [[ $actual == "$ver" ]] || { echo "PHP bundle series mismatch: $actual" >&2; exit 1; }
+    actual_full="$("$stage/bin/php" -n -r 'echo PHP_VERSION;')"
+    actual_minor="$("$stage/bin/php" -n -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+    if [[ $ver =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        [[ $actual_full == "$ver" ]] || { echo "PHP bundle version mismatch: expected $ver, got $actual_full" >&2; exit 1; }
+    else
+        [[ $actual_minor == "$ver" ]] || { echo "PHP bundle series mismatch: expected $ver, got $actual_minor" >&2; exit 1; }
+    fi
     deployment_begin "$dir" "$(php_unit "$ver")" etc
     deployment_swap bin sbin lib include share VERSION
     # Preserve locally compiled extensions when the ABI directory is unchanged.

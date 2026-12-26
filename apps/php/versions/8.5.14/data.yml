@@ -1,0 +1,2 @@
+version: "8.5.14"
+files: ["php.ini"]

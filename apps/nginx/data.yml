@@ -1,7 +1,7 @@
 schema_version: 1
 id: nginx
 name: Nginx
-version: "1.0.0"
+version: "1.30.9"
 group: web
 kind: native
 deployment: standalone

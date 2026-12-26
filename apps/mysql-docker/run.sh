@@ -23,5 +23,5 @@ TZ=Asia/Shanghai
 EOF
 }
 
-APP_CATALOG_VERSION="${ARMILORE_APP_VERSION:-8.4.4}"
+APP_CATALOG_VERSION="${ARMILORE_APP_VERSION:-8.4.13}"
 container_compose_app "$1" mysql-docker "$SCRIPT_DIR/versions/$APP_CATALOG_VERSION/docker-compose.yml" "data conf" "mysql"

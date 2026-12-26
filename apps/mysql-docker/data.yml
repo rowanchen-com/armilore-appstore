@@ -1,7 +1,7 @@
 schema_version: 1
 id: mysql-docker
 name: MySQL (Docker)
-version: "8.4.4"
+version: "8.4.13"
 group: database
 kind: container
 deployment: container
@@ -9,7 +9,6 @@ compatibility:
   min_panel: "0.0.1"
   os: [linux]
   architectures: [amd64, arm64]
-requires: [docker]
 lifecycle:
   verify: running
   rollback: automatic_and_manual

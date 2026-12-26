@@ -9,8 +9,8 @@ ARCH="${TARGET_ARCH:?Set TARGET_ARCH=amd64 or arm64}"
 OUT_DIR="${OUT_DIR:-$(pwd)/out}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 
-[[ $SERIES =~ ^[0-9]+\.[0-9]+$ ]] || { echo 'Invalid PHP series' >&2; exit 2; }
-test -s "$SCRIPT_DIR/../apps/php/versions/$SERIES/data.yml" || { echo 'Undeclared PHP series' >&2; exit 2; }
+[[ $SERIES =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo 'Invalid PHP version' >&2; exit 2; }
+test -s "$SCRIPT_DIR/../apps/php/versions/$SERIES/data.yml" || { echo 'Undeclared PHP version' >&2; exit 2; }
 PREFIX="/opt/armilore/server/php/${SERIES}"
 WORK="$(mktemp -d /tmp/build-php-XXXXXX)"
 trap 'rm -rf -- "$WORK"' EXIT
@@ -18,12 +18,15 @@ trap 'rm -rf -- "$WORK"' EXIT
 mkdir -p "$OUT_DIR" "$WORK/src" "$WORK/destdir"
 cd "$WORK/src"
 
-echo "=== Resolving latest PHP ${SERIES}.x source release ==="
+echo "=== Resolving PHP ${SERIES} source release ==="
 FULL_VER=""
 SRC_URL=""
 if [[ -n ${PHP_VERSION_OVERRIDE:-} ]]; then
     FULL_VER="$PHP_VERSION_OVERRIDE"
-    [[ $FULL_VER == "$SERIES."* && $FULL_VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+    [[ $FULL_VER =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+    SRC_URL="https://www.php.net/distributions/php-${FULL_VER}.tar.xz"
+elif [[ $SERIES =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    FULL_VER="$SERIES"
     SRC_URL="https://www.php.net/distributions/php-${FULL_VER}.tar.xz"
 else
     RELEASE_JSON="$(curl -fsSL "https://www.php.net/releases/index.php?json&version=${SERIES}" 2>/dev/null || true)"
@@ -142,8 +145,13 @@ bash "${SCRIPT_DIR}/bundle-libs.sh" "$STAGE"
 printf '%s\n' "$FULL_VER" > "${STAGE}/VERSION"
 
 echo "=== Verifying standalone PHP ${FULL_VER} ==="
-actual="$("$STAGE/bin/php" -n -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
-[[ $actual == "$SERIES" ]] || { echo "Expected PHP $SERIES, built $actual" >&2; exit 1; }
+actual_full="$("$STAGE/bin/php" -n -r 'echo PHP_VERSION;')"
+actual_minor="$("$STAGE/bin/php" -n -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+if [[ $SERIES =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    [[ $actual_full == "$SERIES" ]] || { echo "Expected PHP $SERIES, built $actual_full" >&2; exit 1; }
+else
+    [[ $actual_minor == "$SERIES" ]] || { echo "Expected PHP $SERIES, built $actual_minor" >&2; exit 1; }
+fi
 "$STAGE/bin/php" -n -v
 "${STAGE}/bin/php" -n -m
 "${STAGE}/sbin/php-fpm" -n -v

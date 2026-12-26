@@ -1,0 +1,17 @@
+services:
+  dbx:
+    image: t8y2/dbx:${APP_IMAGE_TAG:?Missing image tag}
+    container_name: ${ARMILORE_CONTAINER_NAME:-armilore-dbx}
+    restart: unless-stopped
+    ports:
+      - "${DBX_BIND_HOST:-127.0.0.1}:${DBX_PORT:-4224}:4224"
+    environment:
+      DBX_PORT: "4224"
+      DBX_PASSWORD: "${DBX_PASSWORD:-}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups
+      - ./logs:/app/logs
+    security_opt:
+      - no-new-privileges:true

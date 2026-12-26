@@ -7,7 +7,7 @@ on:
         description: 'Declared Nginx version, all or default'
         required: false
         type: string
-        default: 'default'
+        default: 'all'
   schedule:
     # Weekly Monday 03:00 UTC rebuild for security updates
     - cron: '0 3 * * 1'
@@ -37,7 +37,7 @@ jobs:
           go-version-file: go.mod
       - id: set
         env:
-          REQUESTED: ${{ inputs.nginx_version || 'default' }}
+          REQUESTED: ${{ inputs.nginx_version || 'all' }}
         shell: bash
         run: |
           set -euo pipefail

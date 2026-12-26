@@ -35,14 +35,14 @@ for step in config pull up; do
     test ! -e "$dir/docker-compose.yml"
 done
 bash run.sh install </dev/null
-test "$(bash run.sh detect)" = $'running\t0.6.83\t'
+test "$(bash run.sh detect)" = $'running\t0.6.85\t'
 for step in config pull up; do
     if FAIL="$step" ARG_TAG=0.6.84 bash run.sh upgrade; then exit 1; fi
-    grep -q '^APP_IMAGE_TAG=0.6.83$' "$dir/.env"
-    test "$(bash run.sh detect)" = $'running\t0.6.83\t'
+    grep -q '^APP_IMAGE_TAG=0.6.85$' "$dir/.env"
+    test "$(bash run.sh detect)" = $'running\t0.6.85\t'
 done
 ARG_TAG=0.6.84 bash run.sh upgrade
 test "$(bash run.sh detect)" = $'running\t0.6.84\t'
 bash run.sh rollback
-test "$(bash run.sh detect)" = $'running\t0.6.83\t'
+test "$(bash run.sh detect)" = $'running\t0.6.85\t'
 echo "Container lifecycle passed"

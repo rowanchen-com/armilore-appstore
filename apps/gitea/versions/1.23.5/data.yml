@@ -1,7 +1,0 @@
-version: "1.23.5"
-image: "gitea/gitea:1.23.5"
-default_port: 3000
-default_bind: "127.0.0.1"
-mounts:
-  - ./data:/data
-files: ["docker-compose.yml"]

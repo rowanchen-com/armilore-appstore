@@ -1,7 +1,7 @@
 schema_version: 1
 id: dbx
 name: DBX
-version: "1.0.0"
+version: "0.6.85"
 group: container
 kind: container
 deployment: container
@@ -9,7 +9,6 @@ compatibility:
   min_panel: "0.0.1"
   os: [linux]
   architectures: [amd64, arm64]
-requires: [docker]
 lifecycle:
   verify: running
   rollback: automatic_and_manual

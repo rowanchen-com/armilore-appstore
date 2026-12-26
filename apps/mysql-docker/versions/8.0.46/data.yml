@@ -1,0 +1,5 @@
+version: "8.0.46"
+files: ["docker-compose.yml"]
+default_port: 3306
+default_bind: "127.0.0.1"
+image: "mysql:8.0.46"
