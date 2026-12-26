@@ -3,16 +3,15 @@
 # OpenSSL 3 + HTTP/3 QUIC + HTTP/2 + PCRE2 JIT + Brotli + Zstd + headers-more + RPATH lib isolation.
 set -euo pipefail
 
-NGINX_VERSION="${NGINX_VERSION:?Set NGINX_VERSION from the release matrix}"
 OPENSSL_VERSION=3.5.10
 PCRE2_VERSION=10.50
 ZLIB_VERSION=1.4
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 source "$SCRIPT_DIR/compile-common.sh"
-prepare_build nginx "$NGINX_VERSION"
+prepare_build nginx "$VERSION"
 PREFIX="/opt/armilore/server/nginx"
 
-fetch_source "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" "$SOURCE_SHA256"
+fetch_source "https://nginx.org/download/nginx-${VERSION}.tar.gz" "$SOURCE_SHA256"
 fetch_source "https://github.com/openssl/openssl/releases/download/openssl-${OPENSSL_VERSION}/openssl-${OPENSSL_VERSION}.tar.gz" \
     809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 fetch_source "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-${PCRE2_VERSION}/pcre2-${PCRE2_VERSION}.tar.gz" \
@@ -40,8 +39,8 @@ if [[ ${BUILD_PROFILE:-standard} == extended ]]; then
     fetch_source "https://codeload.github.com/arut/nginx-dav-ext-module/tar.gz/refs/tags/v3.0.0" d2499d94d82d4e4eac8425d799e52883131ae86a956524040ff2fd230ef9f859
     extra+=("--add-module=$WORK/src/ngx_cache_purge-2.3" "--add-module=$WORK/src/nginx-dav-ext-module-3.0.0" --with-http_image_filter_module)
 fi
-echo "=== Configuring & Compiling Nginx ${NGINX_VERSION} (${ARCH}) ==="
-cd "nginx-${NGINX_VERSION}"
+echo "=== Configuring & Compiling Nginx ${VERSION} (${ARCH}) ==="
+cd "nginx-${VERSION}"
 ./configure \
     --prefix="${PREFIX}" \
     --sbin-path="${PREFIX}/sbin/nginx" \
@@ -101,13 +100,13 @@ mkdir -p "$STAGE/lib"
 strip --strip-unneeded "${STAGE}/sbin/nginx"
 if [[ -n ${BUNDLE_LIBS:-} ]]; then bash "$BUNDLE_LIBS" "$STAGE"; fi
 
-printf '%s\n' "$NGINX_VERSION" > "${STAGE}/VERSION"
-[[ "$("$STAGE/sbin/nginx" -v 2>&1)" == "nginx version: nginx/$NGINX_VERSION" ]]
+printf '%s\n' "$VERSION" > "${STAGE}/VERSION"
+[[ "$("$STAGE/sbin/nginx" -v 2>&1)" == "nginx version: nginx/$VERSION" ]]
 test -s "$STAGE/conf/mime.types"
 "${STAGE}/sbin/nginx" -V
 ldd "${STAGE}/sbin/nginx"
 
 ARCHIVE="${OUT_DIR}/nginx-linux-${ARCH}.tar.gz"
 tar -czf "$ARCHIVE" -C "$STAGE" sbin conf lib VERSION
-printf '%s\n' "$NGINX_VERSION" > "${OUT_DIR}/VERSION"
+printf '%s\n' "$VERSION" > "${OUT_DIR}/VERSION"
 ls -lh "$ARCHIVE"

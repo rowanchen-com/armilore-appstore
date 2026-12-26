@@ -20,11 +20,11 @@
 
 ## Overview
 
-`armilore-appstore` maintains the application definitions, lifecycle scripts, and web-server templates used by **[Armilore](https://github.com/rowanchen-com/armilore)**. Precompiled standalone Linux binaries are built and hosted separately in **[armilore-packages](https://github.com/rowanchen-com/armilore-packages)** to keep catalog syncs small.
+`armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same source recipes as local installations.
 
 - **Single Product, Optional Modes**: Multi-mode packages (such as `nginx` and `php`) live in one directory and appear as one card in the panel, declaring a default `deployment` and optional `alternatives` (`standalone` or `system`).
 - **Standardized Metadata**: Every package uses `data.yml` (`Schema v1`), `run.sh`, one `logo.svg` or `logo.png`, `README.md`, and `README_en.md`. Container applications include Compose templates and bind-mount definitions.
-- **Offline Verification**: The Rust tool `catalogcheck` checks directory layout, SVG and PNG icons, version compatibility, dependencies, conflicts, templates and Compose services. `package.sh` also runs `bash -n` on each shell script before bundling.
+- **Offline verification**. The Rust tool `catalogcheck` validates package layout, script references, defaults, icons, compatibility, dependencies, conflicts and Compose services. `package.sh` checks shell syntax before bundling.
 
 ---
 
@@ -67,18 +67,22 @@ apps/
 │   ├── scripts/                    # common.sh, deploy.sh, container.sh, sql.sh
 │   └── licenses/                   # Third-party asset licenses (e.g. devicon.txt)
 └── <id>/                           # Lowercase identifier matching data.yml id
-    ├── data.yml                    # Schema v1 manifest (metadata, compatibility, lifecycle, actions, driver)
+    ├── data.yml                    # Schema v1 metadata, compatibility, lifecycle and actions
     ├── logo.svg                    # Square SVG or logo.png (32–1024 px for PNG, <= 256 KiB)
     ├── run.sh                      # Single executable entrypoint (dispatches via ARMILORE_DEPLOYMENT)
     ├── README.md                   # Chinese guide rendered in the panel drawer
     ├── README_en.md                # English guide rendered in the panel drawer
     ├── scripts/                    # Optional package-private scripts (standalone.sh, system.sh, etc.)
-    ├── templates/                  # Optional site configuration templates (e.g. site.conf.tmpl)
-    └── versions/                   # Concrete version assets (e.g. nginx 1.30.9, php 8.2.37–8.6.1, mysql 8.4.13/8.0.46, dbx 0.6.85)
+    ├── defaults/                   # Optional configuration shared across releases
+    └── versions/                   # One directory per release
         └── <version>/
             ├── data.yml            # Version metadata, files list & optional release_tag
-            └── <asset>             # php.ini / docker-compose.yml / config asset
+            └── <asset>             # Version override, sources.ini or docker-compose.yml
 ```
+
+Use literal paths for helper scripts so `catalogcheck` can trace them from `run.sh`. Packages with the `web_server` capability provide `test` and `reload` actions for each deployment.
+
+Use `install_default php.ini "$version" "$destination"` from the application directory to seed a configuration. The helper prefers `versions/<version>/php.ini` over `defaults/php.ini` and preserves an existing destination. Only add a version override when it differs from the default. List the override in that version’s `files` array. Keep source digests and Compose definitions version-specific.
 
 ### Validation, Packaging & Tests
 

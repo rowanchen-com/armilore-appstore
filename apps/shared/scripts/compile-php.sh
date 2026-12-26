@@ -4,16 +4,15 @@
 # and RPATH=$ORIGIN/../lib shared library isolation.
 set -euo pipefail
 
-SERIES="${PHP_SERIES:?Set PHP_SERIES to a declared version}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 source "$SCRIPT_DIR/compile-common.sh"
-prepare_build php "$SERIES"
-PREFIX="/opt/armilore/server/php/${SERIES}"
+prepare_build php "$VERSION"
+PREFIX="/opt/armilore/server/php/${VERSION}"
 
-fetch_source "https://www.php.net/distributions/php-${SERIES}.tar.xz" "$SOURCE_SHA256"
-cd "php-$SERIES"
+fetch_source "https://www.php.net/distributions/php-${VERSION}.tar.xz" "$SOURCE_SHA256"
+cd "php-$VERSION"
 
-echo "=== Configuring PHP $SERIES ($ARCH) ==="
+echo "=== Configuring PHP $VERSION ($ARCH) ==="
 CONFIGURE_FLAGS=(
     --prefix="${PREFIX}"
     --with-config-file-path="${PREFIX}/etc"
@@ -92,8 +91,8 @@ find "$STAGE/lib/php/extensions" -type f -name '*.so' -exec strip --strip-unneed
 
 if [[ -n ${BUNDLE_LIBS:-} ]]; then bash "$BUNDLE_LIBS" "$STAGE"; fi
 actual="$("$STAGE/bin/php" -n -r 'echo PHP_VERSION;')"
-[[ $actual == "$SERIES" ]] || { echo "Expected PHP $SERIES, built $actual" >&2; exit 1; }
-[[ $("$STAGE/sbin/php-fpm" -n -v) == "PHP $SERIES "* ]]
+[[ $actual == "$VERSION" ]] || { echo "Expected PHP $VERSION, built $actual" >&2; exit 1; }
+[[ $("$STAGE/sbin/php-fpm" -n -v) == "PHP $VERSION "* ]]
 "$STAGE/bin/php" -n -r '
     foreach (["curl", "gd", "intl", "mbstring", "openssl", "pdo_mysql", "pdo_pgsql", "sodium", "zip"] as $name) {
         if (!extension_loaded($name)) {
@@ -104,7 +103,7 @@ actual="$("$STAGE/bin/php" -n -r 'echo PHP_VERSION;')"
 '
 printf '%s\n' "$actual" > "$STAGE/VERSION"
 
-ARCHIVE="${OUT_DIR}/php-${SERIES}-linux-${ARCH}.tar.gz"
+ARCHIVE="${OUT_DIR}/php-${VERSION}-linux-${ARCH}.tar.gz"
 tar -czf "$ARCHIVE" -C "$STAGE" bin sbin lib include etc VERSION
 cp "$STAGE/VERSION" "$OUT_DIR/VERSION"
 ls -lh "$ARCHIVE"

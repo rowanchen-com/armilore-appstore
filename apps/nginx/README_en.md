@@ -2,7 +2,7 @@
 
 Standalone installations compile from source by default. Standard modules are also available in prebuilt packages. Extended builds add DAV, cache purge, image filter. Upgrades keep the selected profile by default.
 
-Use a standalone installation under `server/nginx/` or the system Nginx on Debian or Ubuntu. Both use `templates/site.conf.tmpl`.
+Choose a standalone installation under `server/nginx/` or the system Nginx service. In both modes the panel renders the site configuration and the package provides configuration checks and reloads.
 
 ## Usage
 

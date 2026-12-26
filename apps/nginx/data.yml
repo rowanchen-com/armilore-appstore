@@ -54,18 +54,6 @@ mounts:
     description: {"zh-CN":"访问日志与错误日志目录","zh-TW":"存取日誌與錯誤日誌目錄","en":"Access and error logs"}
   - host: ${ARMILORE_ROOT}/sites
     description: {"zh-CN":"默认网站根目录","zh-TW":"預設網站根目錄","en":"Default website document roots"}
-driver:
-  syntax: nginx
-  rules_dir: ${ARMILORE_ROOT}/server/nginx/conf/modsec
-  config_dir: ${ARMILORE_ROOT}/server/nginx/conf/sites-available
-  enabled_dir: ${ARMILORE_ROOT}/server/nginx/conf/sites-enabled
-  custom_dir: ${ARMILORE_ROOT}/server/nginx/conf/custom.d
-  log_dir: ${ARMILORE_ROOT}/server/nginx/logs
-  file_pattern: armilore-%s.conf
-  template: templates/site.conf.tmpl
-  test_action: test
-  reload_action: reload
-  features: [static, php, proxy, redirect, upstream, rewrite, ssl, http2, http3, hsts, ocsp, rate_limit, basic_auth, real_ip, custom_config]
 messages:
   no_runtime: {"zh-CN":"所选 PHP 服务未运行，请在运行环境中确认对应 PHP 版本状态。","zh-TW":"所選 PHP 服務未執行，請在執行環境中確認對應 PHP 版本狀態。","en":"Selected PHP-FPM runtime is not running. Check Runtimes."}
 actions:
@@ -185,24 +173,6 @@ alternatives:
       verify: running
       rollback: none
     description: {"zh-CN":"接入 系统原生 Nginx（apt / dnf），仅管理面板创建的站点。可安装 ModSecurity 与 OWASP 核心规则集。","zh-TW":"接入 系統原生 Nginx（apt / dnf），只管理面板建立的網站。可安裝 ModSecurity 與 OWASP 核心規則集。","en":"System native Nginx (apt / dnf). Manages panel-created sites alongside existing sites. Optional ModSecurity and OWASP CRS."}
-    driver:
-      syntax: nginx
-      config_dir: /etc/nginx/sites-available
-      enabled_dir: /etc/nginx/sites-enabled
-      custom_dir: /etc/nginx/armilore-custom
-      log_dir: /var/log/nginx
-      file_pattern: armilore-%s.conf
-      template: templates/site.conf.tmpl
-      test_action: test
-      reload_action: reload
-      rules_dir: ${ARMILORE_ROOT}/server/nginx-system/modsec
-      features: [static, php, proxy, redirect, upstream, rewrite, ssl, hsts, ocsp, rate_limit, basic_auth, waf, real_ip, custom_config]
-      feature_files:
-        waf:
-          - /usr/lib/nginx/modules/ngx_http_modsecurity_module.so
-          - /etc/modsecurity/crs/crs-setup.conf
-          - ${ARMILORE_ROOT}/server/nginx-system/modsec/armilore-On.modsec
-          - ${ARMILORE_ROOT}/server/nginx-system/modsec/armilore-DetectionOnly.modsec
     actions:
       - id: install
         label: {"zh-CN":"安装系统 Nginx","zh-TW":"安裝系統 Nginx","en":"Install system Nginx"}

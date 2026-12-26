@@ -2,19 +2,30 @@ use crate::releases;
 use anyhow::{Context, Result, ensure};
 use regex::Regex;
 use serde::de::DeserializeOwned;
-use std::{fs, io::Cursor, path::Path, sync::LazyLock};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Cursor,
+    path::Path,
+    sync::LazyLock,
+};
 use walkdir::WalkDir;
 
 pub static NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$").unwrap());
-pub static TEMPLATE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^templates/[a-z][a-z0-9.-]*\.tmpl$").unwrap());
 pub static ASSET: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]*\.(ini|conf|toml|json|yml)$").unwrap());
 static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]*\.sh$").unwrap());
+// Include literal paths passed to source, bash, assignments and install commands.
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?m)(?:^|\s)(?:source|bash)\s+["']?(\.\.?/[a-zA-Z0-9./_-]+\.sh)"#).unwrap()
+    Regex::new(r#"(?:^|[\s="'(])((?:\.\.?/|shared/scripts/)[a-zA-Z0-9./_-]+\.sh)\b"#).unwrap()
 });
+static DEFAULT_REF: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"^install_default\s+["']?([a-z0-9.-]+)["']?\s"#).unwrap());
+
+fn config_name(file: &str) -> bool {
+    ASSET.is_match(file) && !matches!(file, "data.yml" | "sources.ini" | "docker-compose.yml")
+}
 
 pub fn require_file(path: &Path) -> Result<()> {
     let meta = path
@@ -55,6 +66,9 @@ fn allowed(path: &str) -> bool {
             .and_then(|p| p.strip_suffix(".txt"))
             .is_some_and(|stem| NAME.is_match(stem));
     }
+    if let Some(file) = rel.strip_prefix("defaults/") {
+        return config_name(file);
+    }
     if let Some((version, file)) = rel
         .strip_prefix("versions/")
         .and_then(|p| p.split_once('/'))
@@ -64,11 +78,13 @@ fn allowed(path: &str) -> bool {
     matches!(
         rel,
         "data.yml" | "logo.svg" | "logo.png" | "run.sh" | "README.md" | "README_en.md"
-    ) || TEMPLATE.is_match(rel)
+    )
 }
 
 pub fn validate(root: &Path) -> Result<()> {
     ensure!(root.symlink_metadata()?.is_dir(), "invalid apps directory");
+    let mut scripts = BTreeMap::new();
+    let mut defaults = BTreeSet::new();
     let mut count = 0;
     let mut total = 0u64;
     for entry in WalkDir::new(root).follow_links(false) {
@@ -97,6 +113,9 @@ pub fn validate(root: &Path) -> Result<()> {
             count <= 8000 && total <= 60 << 20 && len > 0 && len <= 2 << 20,
             "{name}: empty file or size limit exceeded"
         );
+        if name.contains("/defaults/") {
+            defaults.insert(name.clone());
+        }
         if name.ends_with(".md") || name.ends_with(".sh") {
             let text = fs::read_to_string(path)?;
             ensure!(!text.trim().is_empty(), "{name}: empty content");
@@ -107,24 +126,64 @@ pub fn validate(root: &Path) -> Result<()> {
                 );
                 continue;
             }
-            let (app, _) = name
-                .split_once('/')
-                .context("script outside an application")?;
-            for caps in REFERENCE.captures_iter(&text) {
-                let script = &caps[1];
-                if app == "shared" && script == "./run.sh" {
-                    continue;
+            let mut refs = Vec::new();
+            for line in text
+                .lines()
+                .map(str::trim_start)
+                .filter(|s| !s.starts_with('#'))
+            {
+                for caps in REFERENCE.captures_iter(line) {
+                    let script = &caps[1];
+                    ensure!(
+                        (script == "./run.sh"
+                            || script.starts_with("./scripts/")
+                            || script.starts_with("shared/scripts/")
+                            || script.starts_with("../shared/scripts/"))
+                            && !script[3..].contains(".."),
+                        "{name}: invalid script reference {script}"
+                    );
+                    refs.push(script.to_owned());
                 }
-                ensure!(
-                    (script.starts_with("./scripts/") || script.starts_with("../shared/scripts/"))
-                        && !script[3..].contains(".."),
-                    "{name}: invalid script reference {script}"
-                );
-                require_file(&root.join(app).join(script))?;
+                if let Some(caps) = DEFAULT_REF.captures(line) {
+                    ensure!(config_name(&caps[1]), "{name}: invalid default file");
+                    refs.push(format!("defaults/{}", &caps[1]));
+                }
             }
+            scripts.insert(name, refs);
         }
     }
-    require_file(&root.join("shared/scripts/common.sh"))
+    require_file(&root.join("shared/scripts/common.sh"))?;
+    // Shared scripts run in the caller's directory, including calls back to ./run.sh.
+    let mut used = BTreeSet::new();
+    for entry in scripts.keys().filter(|path| path.ends_with("/run.sh")) {
+        let app = entry.strip_suffix("/run.sh").unwrap();
+        let mut pending = vec![entry.clone()];
+        let mut seen = BTreeSet::new();
+        while let Some(path) = pending.pop() {
+            if !seen.insert(path.clone()) {
+                continue;
+            }
+            let refs = scripts
+                .get(&path)
+                .with_context(|| format!("{app}: missing script {path}"))?;
+            for item in refs {
+                if item.starts_with("defaults/") {
+                    let file = format!("{app}/{item}");
+                    ensure!(defaults.contains(&file), "{path}: missing {file}");
+                    used.insert(file);
+                } else if !item.starts_with("./") {
+                    pending.push(item.strip_prefix("../").unwrap_or(item).to_owned());
+                } else {
+                    pending.push(format!("{app}/{}", item.trim_start_matches("./")));
+                }
+            }
+        }
+        used.extend(seen);
+    }
+    for file in scripts.keys().chain(defaults.iter()) {
+        ensure!(used.contains(file), "unreferenced catalog file {file}");
+    }
+    Ok(())
 }
 
 pub fn logo(dir: &Path) -> Result<()> {

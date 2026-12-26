@@ -95,7 +95,8 @@ fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Product> {
         } else {
             ""
         };
-        check_target(target, dir, default, panel).with_context(|| format!("deployment {mode}"))?;
+        check_target(target, &manifest.capabilities, default, panel)
+            .with_context(|| format!("deployment {mode}"))?;
     }
     Ok(Product {
         id,
@@ -119,7 +120,12 @@ fn localized(labels: &Labels) -> bool {
         .all(|lang| labels.get(*lang).is_some_and(|s| !s.trim().is_empty()))
 }
 
-fn check_target(target: &Target, dir: &Path, default: &str, panel: Option<&Version>) -> Result<()> {
+fn check_target(
+    target: &Target,
+    capabilities: &[String],
+    default: &str,
+    panel: Option<&Version>,
+) -> Result<()> {
     let c = &target.compatibility;
     let min = panel_version(&c.min_panel)?;
     let max = c
@@ -180,15 +186,11 @@ fn check_target(target: &Target, dir: &Path, default: &str, panel: Option<&Versi
     if let Some(inventory) = &target.inventory {
         check_inventory(inventory, &ids)?;
     }
-    if let Some(driver) = &target.driver {
+    if capabilities.iter().any(|cap| cap == "web_server") {
         ensure!(
-            tree::TEMPLATE.is_match(&driver.template)
-                && driver.template_package.is_empty()
-                && ids.contains(driver.test_action.as_str())
-                && ids.contains(driver.reload_action.as_str()),
-            "invalid driver template or actions"
+            ids.contains("test") && ids.contains("reload"),
+            "web_server requires test and reload actions"
         );
-        tree::require_file(&dir.join(&driver.template))?;
     }
     if let Some(wb) = &target.workbench {
         let mut keys = BTreeSet::new();

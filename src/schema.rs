@@ -44,7 +44,6 @@ pub struct Target {
     #[serde(default)]
     pub messages: BTreeMap<String, Labels>,
     pub inventory: Option<Inventory>,
-    pub driver: Option<Driver>,
     pub workbench: Option<Workbench>,
 }
 
@@ -117,24 +116,6 @@ pub struct Mount {
     pub host: String,
     pub container: String,
     pub description: Labels,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct Driver {
-    pub template_package: String,
-    pub feature_files: BTreeMap<String, Vec<String>>,
-    pub rules_dir: String,
-    pub syntax: String,
-    pub config_dir: String,
-    pub enabled_dir: String,
-    pub custom_dir: String,
-    pub log_dir: String,
-    pub file_pattern: String,
-    pub template: String,
-    pub test_action: String,
-    pub reload_action: String,
-    pub features: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]

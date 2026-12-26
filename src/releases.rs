@@ -162,6 +162,13 @@ fn validate_assets(dir: &Path, release: &Release, mode: &str) -> Result<()> {
             "invalid or duplicate version file {file}"
         );
         tree::require_file(&dir.join(file))?;
+        let default = dir.join("../../defaults").join(file);
+        if default.try_exists()? {
+            ensure!(
+                fs::read(&default)? != fs::read(dir.join(file))?,
+                "{file} duplicates the application default"
+            );
+        }
         if file == "sources.ini" {
             ensure!(
                 release.source_sha256.is_empty(),

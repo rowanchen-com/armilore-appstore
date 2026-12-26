@@ -20,11 +20,11 @@
 
 ## 简介
 
-`armilore-appstore` 维护 **[Armilore](https://github.com/rowanchen-com/armilore)** 面板使用的应用清单、生命周期脚本与 Web 引擎模板。独立的 Nginx、PHP 和 MySQL 系列预编译二进制包托管于 **[armilore-packages](https://github.com/rowanchen-com/armilore-packages)**，同步商店时无需下载二进制包。
+`armilore-appstore` 维护 [Armilore](https://github.com/rowanchen-com/armilore) 的应用清单、默认配置和生命周期脚本。面板用 Rust 生成站点配置。[armilore-packages](https://github.com/rowanchen-com/armilore-packages) 负责构建和托管预编译包，与主机本地编译共用同一套构建脚本。
 
 - **单产品多部署模式**：支持多种部署方式的应用（如 `nginx`、`php`）共用同一个目录与卡片，在 `data.yml` 中声明默认 `deployment` 与可选 `alternatives`（`standalone` 独立安装或 `system` 系统软件包）。
 - **统一包格式**：所有应用统一采用 `data.yml`（`Schema v1`）、`run.sh`、`logo.svg` 或 `logo.png` 二选一、`README.md` 与 `README_en.md`，容器应用同时包含 Compose 编排模板与宿主机目录映射声明。
-- **离线强校验**：本地打包与 GitHub CI 共用 Rust 工具 `catalogcheck`，检查目录规则、SVG 与 PNG 图标、版本兼容性、依赖与冲突、模板文件和 Compose 服务结构。`package.sh` 还会在打包前通过 `bash -n` 检查 Shell 语法。
+- **离线校验**。本地打包和 GitHub CI 共用 Rust 工具 `catalogcheck`，检查目录结构、脚本引用、默认配置、图标、版本兼容性、依赖与冲突、Compose 服务。`package.sh` 还会在打包前检查 Shell 语法。
 
 ---
 
@@ -67,18 +67,22 @@ apps/
 │   ├── scripts/                    # common.sh、deploy.sh、container.sh、sql.sh
 │   └── licenses/                   # 第三方资源许可文件（如 devicon.txt）
 └── <id>/                           # 小写应用标识，与 data.yml 中的 id 一致
-    ├── data.yml                    # Schema v1 主清单（元数据、兼容性、生命周期、操作与驱动）
+    ├── data.yml                    # Schema v1 主清单（元数据、兼容性、生命周期和操作）
     ├── logo.svg                    # 正方形 SVG 或 logo.png（PNG 为 32–1024 px，均不超过 256 KiB）
     ├── run.sh                      # 唯一执行入口（多部署应用按 ARMILORE_DEPLOYMENT 分发）
     ├── README.md                   # 中文使用说明（面板抽屉内直接读取展示）
     ├── README_en.md                # 英文使用说明（面板抽屉内直接读取展示）
     ├── scripts/                    # 可选，应用私有脚本（standalone.sh、system.sh 等）
-    ├── templates/                  # 可选，站点配置模板（如 site.conf.tmpl）
-    └── versions/                   # 具体版本目录（如 nginx 1.30.9、php 8.2.37–8.6.1、mysql 8.4.13/8.0.46、dbx 0.6.85）
+    ├── defaults/                   # 可选，各版本共用的默认配置
+    └── versions/                   # 每个版本一个目录
         └── <version>/
             ├── data.yml            # 版本元数据、files 列表及可选 release_tag
-            └── <asset>             # php.ini / docker-compose.yml / 配置文件
+            └── <asset>             # 版本覆盖文件、sources.ini 或 docker-compose.yml
 ```
+
+辅助脚本使用明确的相对路径，便于 `catalogcheck` 从 `run.sh` 追踪引用。提供 `web_server` 能力的应用必须为每种部署方式提供 `test` 和 `reload` 操作。
+
+在应用目录中调用 `install_default php.ini "$version" "$destination"` 即可初始化配置。它优先读取 `versions/<version>/php.ini`，缺省时使用 `defaults/php.ini`，并保留已存在的目标文件。仅在某一版本需要不同配置时添加同名覆盖文件，并在该版本的 `files` 列表中声明。源码校验值和 Compose 编排仍按版本独立维护。
 
 ### 校验、打包与测试
 

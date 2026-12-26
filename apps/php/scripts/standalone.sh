@@ -8,7 +8,6 @@ for manifest in versions/*/data.yml; do
     version_dir="${manifest%/data.yml}"
     SUPPORTED_VERSIONS+=("${version_dir##*/}")
 done
-SCRIPT_DIR="$PWD"
 PHP_BASE="${ARMILORE_SERVER_DIR}/php"
 
 is_supported_ver() {
@@ -52,7 +51,7 @@ relocate_prefix() {
 }
 
 write_php_configs() {
-    local ver="$1" dir ext_dir tpl
+    local ver="$1" dir ext_dir
     dir="$(php_dir "$ver")"
     mkdir -p "${dir}/etc/conf.d" "${dir}/etc/php-fpm.d" "${dir}/logs" "${dir}/run"
     chown -R www-data:www-data "${dir}/logs" "${dir}/run" 2>/dev/null || true
@@ -76,10 +75,7 @@ write_php_configs() {
         printf 'zend_extension=opcache.so\n' > "${dir}/etc/conf.d/10-opcache.ini"
     fi
 
-    tpl="$SCRIPT_DIR/versions/${ver}/php.ini"
-    if [[ -f $tpl && ! -f "${dir}/etc/conf.d/99-armilore.ini" ]]; then
-        cp "$tpl" "${dir}/etc/conf.d/99-armilore.ini"
-    fi
+    install_default php.ini "$ver" "${dir}/etc/conf.d/99-armilore.ini"
 
     if [[ ! -f "${dir}/etc/php-fpm.conf" ]]; then
         cat > "${dir}/etc/php-fpm.conf" <<EOF

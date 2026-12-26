@@ -2,7 +2,7 @@
 
 默认在本机编译源码。标准组合可选择预编译包，扩展组合需要本机编译，包含 DAV, cache purge, image filter。升级默认沿用原模块组合。
 
-独立版安装在 `server/nginx/`。系统版接入 Debian 或 Ubuntu 的 Nginx。两种方式共用 `templates/site.conf.tmpl`。
+独立版安装在 `server/nginx/`。系统版接入发行版的 Nginx 服务。两种方式都由面板根据网站设置生成配置，应用包负责检查和重载服务。
 
 ## 使用说明
 

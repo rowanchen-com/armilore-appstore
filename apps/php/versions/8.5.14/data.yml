@@ -1,3 +1,2 @@
 version: "8.5.14"
 source_sha256: "1aa2b57cb65747377cb76c54c21780b6fb5b1906af431f8e2812e5ab3435e17e"
-files: ["php.ini"]

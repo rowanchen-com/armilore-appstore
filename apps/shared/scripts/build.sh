@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Return a path relative to the catalog's apps/ directory for both build environments.
+source_recipe() {
+    case "$1" in
+        mysql|mariadb|percona) echo shared/scripts/compile-sql.sh ;;
+        postgresql|redis|valkey|memcached) echo shared/scripts/compile-service.sh ;;
+        nginx) echo shared/scripts/compile-nginx.sh ;;
+        php) echo shared/scripts/compile-php.sh ;;
+        *) echo "No source recipe for $1" >&2; return 2 ;;
+    esac
+}
+
 # Only install a toolchain after the operator has selected a source build.
 build_deps() (
     local product="$1" family
@@ -54,25 +65,22 @@ build_deps() (
 # Compile outside the live installation under a dedicated unprivileged systemd identity.
 # The root-owned recipes are copied from the same pinned catalog snapshot as run.sh.
 host_compile() (
-    local product="$1" version="$2" dest="$3" arch="$4" recipe="$1" prefix="$1"
-    local jobs=1 free available required=2048 scratch unit
+    local product="$1" version="$2" dest="$3" arch="$4" recipe prefix="$1"
+    local jobs=1 free available required=2048 scratch unit per_job=900
     [[ ${ARMILORE_SOURCE_SHA256:-} =~ ^[0-9a-f]{64}$ ]] || { echo "Missing pinned source digest. Update the panel and catalog." >&2; exit 2; }
-    case "$product" in
-        mysql|mariadb|percona) recipe=sql; required=20480 ;;
-        postgresql|redis|valkey|memcached) recipe=service ;;
-        nginx) ;;
-        php) prefix="php-$version"; required=4096 ;;
-        *) exit 2 ;;
+    recipe="../$(source_recipe "$product")" || exit 2
+    available="$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)"
+    case "${recipe##*/}" in
+        compile-sql.sh)
+            required=20480
+            per_job=2800
+            (( available >= per_job )) || { echo "Insufficient available RAM for SQL compilation. Select a prebuilt package." >&2; exit 1; }
+            ;;
+        compile-php.sh) required=4096 ;;
     esac
     [[ $product == nginx ]] || prefix="$product-$version"
     free="$(df -Pm /var/tmp | awk 'NR==2 {print $4}')"
-    available="$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)"
     (( free >= required )) || { echo "Need at least $required MiB free in /var/tmp" >&2; exit 1; }
-    local per_job=900
-    if [[ $recipe == sql ]]; then
-        per_job=2800
-        (( available >= per_job )) || { echo "Insufficient available RAM for SQL compilation. Select a prebuilt package." >&2; exit 1; }
-    fi
     jobs=$((available / per_job))
     (( jobs > 0 )) || jobs=1
     (( jobs <= 8 )) || jobs=8
@@ -83,7 +91,7 @@ host_compile() (
     unit="armilore-build-${scratch##*-}"
     trap 'systemctl stop "$unit.service" >/dev/null 2>&1 || true; rm -rf -- "${scratch:?}"' EXIT
     trap 'exit 143' INT TERM
-    install -m 0644 ../shared/scripts/compile-{common,"$recipe"}.sh "$scratch/"
+    install -m 0644 ../shared/scripts/compile-common.sh "$recipe" "$scratch/"
     if ! id armilore-build >/dev/null 2>&1; then
         useradd --system --no-create-home --shell /usr/sbin/nologin armilore-build || id armilore-build >/dev/null
     fi
@@ -96,9 +104,9 @@ host_compile() (
         -p RuntimeMaxSec=20000 -p KillMode=control-group \
         /usr/bin/env "TMPDIR=$scratch/work" "HOME=$scratch/work" \
         "SOURCE_SHA256=$ARMILORE_SOURCE_SHA256" "TARGET_ARCH=$arch" "PRODUCT=$product" \
-        "NGINX_VERSION=$version" "PHP_SERIES=$version" "VERSION=$version" "JOBS=$jobs" \
+        "VERSION=$version" "JOBS=$jobs" \
         "PG_MODULES=${ARG_EXTENSIONS:-}" "BUILD_PROFILE=${ARG_PROFILE:-standard}" "ARMILORE_MIRROR=${ARMILORE_MIRROR:-}" \
-        /bin/bash "$scratch/compile-$recipe.sh" </dev/null
+        /bin/bash "$scratch/${recipe##*/}" </dev/null
     local built="$scratch/work/out/$prefix-linux-$arch.tar.gz"
     [[ -f $built && -s $built && ! -L $built && $(realpath -e "$built") == "$built" ]]
     cp -- "$built" "$dest"
