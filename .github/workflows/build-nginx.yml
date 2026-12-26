@@ -61,15 +61,13 @@ jobs:
     steps:
       - name: Install baseline build toolchain (Debian 11 / glibc 2.31)
         run: |
-          if ! apt-get update 2>/dev/null; then
-            printf '%s\n' \
-              'deb http://archive.debian.org/debian bullseye main contrib non-free' \
-              'deb http://archive.debian.org/debian-security bullseye-security main contrib non-free' \
-              >/etc/apt/sources.list
-            rm -f /etc/apt/sources.list.d/*
-            printf 'Acquire::Check-Valid-Until "false";\n' >/etc/apt/apt.conf.d/99no-check-valid-until
-            apt-get update
-          fi
+          printf '%s\n' \
+            'deb http://archive.debian.org/debian bullseye main contrib non-free' \
+            'deb http://archive.debian.org/debian-security bullseye-security main contrib non-free' \
+            >/etc/apt/sources.list
+          rm -f /etc/apt/sources.list.d/*
+          printf 'Acquire::Check-Valid-Until "false";\n' >/etc/apt/apt.conf.d/99no-check-valid-until
+          apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git build-essential cmake pkg-config perl \
             libzstd-dev patchelf file xz-utils
