@@ -14,7 +14,7 @@ lifecycle:
   rollback: automatic
   upgrade_scope: major
 homepage: "https://www.postgresql.org/"
-description: {"zh-CN":"源码构建，支持 SCRAM 认证、扩展、角色授权和单库恢复。","zh-TW":"原始碼建置，支援 SCRAM 驗證、擴充套件、角色授權與單庫還原。","en":"Source build with SCRAM, extensions, roles and per-database restore."}
+description: {"zh-CN":"源码编译，支持 SCRAM 认证、扩展、角色授权和单库恢复。","zh-TW":"原始碼建置，支援 SCRAM 驗證、擴充套件、角色授權與單庫還原。","en":"Source build with SCRAM, extensions, roles and per-database restore."}
 capabilities: [database.sql]
 workbench:
   service_units: [armilore-postgresql]
@@ -80,7 +80,7 @@ actions:
         pattern: "[1-9][0-9]{0,4}"
         default: "5432"
       - key: extensions
-        label: {"zh-CN":"编译扩展（可选）","zh-TW":"編譯擴充套件（選填）","en":"Build extensions (optional)"}
+        label: {"zh-CN":"额外安装的扩展（选填）","zh-TW":"額外安裝的擴充套件（選填）","en":"Additional extensions (optional)"}
         type: multiple
         options: [vector, pg_cron, pg_repack, pg_partman, hypopg, orafce, pg_ivm, pgaudit, http]
       - key: password

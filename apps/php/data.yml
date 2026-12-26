@@ -55,7 +55,7 @@ mounts:
   - host: ${ARMILORE_ROOT}/panel/tools/pie
     description: {"zh-CN":"PHP 基金会官方 PIE 扩展管理器（面板内置工具，不污染系统目录）","zh-TW":"PHP 基金會官方 PIE 擴充套件管理器（面板內建工具，不污染系統目錄）","en":"Official PHP Foundation PIE extension installer (panel-internal tool, zero /usr/local clutter)"}
 messages:
-  unavailable: {"zh-CN":"该 PHP 版本尚无预编译包。请使用源码安装，或联系维护者发布对应版本。","zh-TW":"此 PHP 版本尚無預編譯套件。請使用原始碼安裝，或聯絡維護者發布對應版本。","en":"No prebuilt package is available for this PHP version. Build from source or ask the maintainer to publish it."}
+  unavailable: {"zh-CN":"此版本暂不支持快速安装，请选择源码编译。","zh-TW":"此版本暫不支援快速安裝，請選擇原始碼編譯。","en":"Quick install is unavailable for this version. Select Compile from source."}
   protected: {"zh-CN":"核心内置扩展不可移除","zh-TW":"核心內建擴充套件不可移除","en":"Built-in core extension cannot be removed"}
   install_failed: {"zh-CN":"PIE 扩展安装失败，详见下方日志","zh-TW":"PIE 擴充套件安裝失敗，請查看下方日誌","en":"PIE extension installation failed; inspect log output below"}
   removal_failed: {"zh-CN":"扩展卸载失败，详见下方日志","zh-TW":"擴充套件移除失敗，請查看下方日誌","en":"Extension removal failed; inspect log output below"}
@@ -66,7 +66,7 @@ inventory:
     - key: socket
       label: {"zh-CN":"FPM 套接字","zh-TW":"FPM 套接字","en":"FPM Socket"}
     - key: modules
-      label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Modules"}
+      label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Loaded extensions"}
     - key: status
       label: {"zh-CN":"状态","zh-TW":"狀態","en":"Status"}
   actions: [add, remove, tuning, tune, restart, reload, set-default, modules, test, info, upgrade, uninstall]
@@ -83,10 +83,10 @@ actions:
         default: source
         required: true
         display:
-          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
-          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
+          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
       - key: profile
-        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
         type: select
         options: [standard, extended]
         default: standard
@@ -94,14 +94,14 @@ actions:
         display:
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"扩展组合包含 AVIF, LiteSpeed, systemd","zh-TW":"擴充組合包含 AVIF, LiteSpeed, systemd","en":"Extended modules include AVIF, LiteSpeed, systemd"}
+        hint: {"zh-CN":"增加 AVIF 图片、LiteSpeed 和 systemd 支持。","zh-TW":"新增支援 AVIF, LiteSpeed, systemd","en":"Adds support for AVIF, LiteSpeed, systemd"}
       - key: version
         label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP version"}
         type: select
         choices: catalog/versions
         required: true
       - key: extensions
-        label: {"zh-CN":"初始 PIE 扩展","zh-TW":"初始 PIE 擴充套件","en":"Initial PIE extensions"}
+        label: {"zh-CN":"额外安装的扩展（选填）","zh-TW":"額外安裝的擴充套件（選填）","en":"Additional extensions (optional)"}
         type: text
         default: ""
         pattern: "([a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?)*)?"
@@ -277,10 +277,10 @@ actions:
         default: source
         required: true
         display:
-          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
-          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
+          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
       - key: profile
-        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
         type: select
         options: [standard, extended]
         default: standard
@@ -288,7 +288,7 @@ actions:
         display:
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"扩展组合包含 AVIF, LiteSpeed, systemd","zh-TW":"擴充組合包含 AVIF, LiteSpeed, systemd","en":"Extended modules include AVIF, LiteSpeed, systemd"}
+        hint: {"zh-CN":"增加 AVIF 图片、LiteSpeed 和 systemd 支持。","zh-TW":"新增支援 AVIF, LiteSpeed, systemd","en":"Adds support for AVIF, LiteSpeed, systemd"}
       - key: version
         choices: runtime.fastcgi/version
         label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}

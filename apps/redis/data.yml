@@ -14,7 +14,7 @@ lifecycle:
   rollback: automatic
   upgrade_scope: major
 homepage: "https://redis.io/"
-description: {"zh-CN":"源码构建，支持密码、内存上限、AOF 和 RDB。","zh-TW":"原始碼建置，支援密碼、記憶體上限、AOF 與 RDB。","en":"Source build with authentication, a memory limit and AOF or RDB persistence."}
+description: {"zh-CN":"源码编译，支持密码、内存上限、AOF 和 RDB。","zh-TW":"原始碼建置，支援密碼、記憶體上限、AOF 與 RDB。","en":"Source build with authentication, a memory limit and AOF or RDB persistence."}
 capabilities: [database.kv]
 workbench:
   service_units: [armilore-redis]
@@ -56,14 +56,14 @@ actions:
         pattern: "[1-9][0-9]{0,5}"
         default: "256"
       - key: persistence
-        label: {"zh-CN":"持久化","zh-TW":"持久化","en":"Persistence"}
+        label: {"zh-CN":"数据保存方式","zh-TW":"資料儲存方式","en":"Persistence"}
         type: select
         required: true
         options: [aof, rdb]
         default: aof
         display:
-          aof: {"zh-CN":"AOF 每秒同步 + RDB","zh-TW":"AOF 每秒同步 + RDB","en":"AOF every second + RDB"}
-          rdb: {"zh-CN":"仅 RDB 快照","zh-TW":"僅 RDB 快照","en":"RDB snapshots only"}
+          aof: {"zh-CN":"每秒写入并定期保存快照","zh-TW":"每秒寫入並定期儲存快照","en":"AOF every second + RDB"}
+          rdb: {"zh-CN":"仅定期保存快照","zh-TW":"僅定期儲存快照","en":"RDB snapshots only"}
       - key: password
         label: {"zh-CN":"初始密码","zh-TW":"初始密碼","en":"Initial password"}
         type: password

@@ -1,6 +1,6 @@
 # Percona Server
 
-Automatic mode prefers an Armilore build on Ubuntu 24.04. A missing release (HTTP 404) or another distribution selects a source build. Allow at least 20 GiB of temporary space and 2800 MiB of available RAM.
+Quick install is available on Ubuntu 24.04. With automatic fallback enabled, other systems and versions without a package compile from source. Allow at least 20 GiB of temporary space and 2800 MiB of available RAM for compilation.
 
 ## Standalone installation
 

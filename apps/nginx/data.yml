@@ -67,10 +67,10 @@ actions:
         default: source
         required: true
         display:
-          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
-          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
+          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
       - key: profile
-        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
         type: select
         options: [standard, extended]
         default: standard
@@ -78,7 +78,7 @@ actions:
         display:
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"扩展组合包含 DAV, cache purge, image filter","zh-TW":"擴充組合包含 DAV, cache purge, image filter","en":"Extended modules include DAV, cache purge, image filter"}
+        hint: {"zh-CN":"增加 WebDAV 文件管理、缓存清理和图片处理支持。","zh-TW":"新增支援 DAV, cache purge, image filter","en":"Adds support for DAV, cache purge, image filter"}
       - key: version
         label: {"zh-CN":"Nginx 版本","zh-TW":"Nginx 版本","en":"Nginx version"}
         type: select
@@ -95,10 +95,10 @@ actions:
         default: source
         required: true
         display:
-          source: {"zh-CN":"本机源码编译","zh-TW":"本機原始碼編譯","en":"Compile on this host"}
-          prebuilt: {"zh-CN":"仅下载预编译包","zh-TW":"僅下載預編譯套件","en":"Prebuilt package only"}
+          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
+          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
       - key: profile
-        label: {"zh-CN":"模块组合","zh-TW":"模組組合","en":"Modules"}
+        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
         type: select
         options: [standard, extended]
         default: standard
@@ -106,7 +106,7 @@ actions:
         display:
           standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
           extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"扩展组合包含 DAV, cache purge, image filter","zh-TW":"擴充組合包含 DAV, cache purge, image filter","en":"Extended modules include DAV, cache purge, image filter"}
+        hint: {"zh-CN":"增加 WebDAV 文件管理、缓存清理和图片处理支持。","zh-TW":"新增支援 DAV, cache purge, image filter","en":"Adds support for DAV, cache purge, image filter"}
       - key: version
         label: {"zh-CN":"Nginx 版本","zh-TW":"Nginx 版本","en":"Nginx version"}
         type: select

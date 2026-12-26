@@ -1,6 +1,6 @@
 # PHP
 
-Standalone installations compile from source by default. Standard modules are also available in prebuilt packages. Extended builds add AVIF, LiteSpeed, systemd. Upgrades keep the selected profile by default.
+PHP compiles from source by default. You can add support for AVIF images, LiteSpeed and systemd. Quick install uses a prebuilt package without these extra features.
 
 Standalone PHP supports co-installed FPM versions and PIE extensions.
 
