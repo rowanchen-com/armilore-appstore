@@ -55,7 +55,7 @@ mounts:
   - host: ${ARMILORE_ROOT}/panel/tools/pie
     description: {"zh-CN":"PHP 基金会官方 PIE 扩展管理器（面板内置工具，不污染系统目录）","zh-TW":"PHP 基金會官方 PIE 擴充套件管理器（面板內建工具，不污染系統目錄）","en":"Official PHP Foundation PIE extension installer (panel-internal tool, zero /usr/local clutter)"}
 messages:
-  unavailable: {"zh-CN":"未找到该 PHP 版本预编译包，请确认已在 armilore-packages 运行对应 build-php 工作流","zh-TW":"未找到該 PHP 版本預編譯套件，請確認已在 armilore-packages 執行對應 build-php 工作流","en":"Precompiled bundle for this PHP version was not found; run build-php.yml in armilore-packages"}
+  unavailable: {"zh-CN":"该 PHP 版本尚无预编译包。请使用源码安装，或联系维护者发布对应版本。","zh-TW":"此 PHP 版本尚無預編譯套件。請使用原始碼安裝，或聯絡維護者發布對應版本。","en":"No prebuilt package is available for this PHP version. Build from source or ask the maintainer to publish it."}
   protected: {"zh-CN":"核心内置扩展不可移除","zh-TW":"核心內建擴充套件不可移除","en":"Built-in core extension cannot be removed"}
   install_failed: {"zh-CN":"PIE 扩展安装失败，详见下方日志","zh-TW":"PIE 擴充套件安裝失敗，請查看下方日誌","en":"PIE extension installation failed; inspect log output below"}
   removal_failed: {"zh-CN":"扩展卸载失败，详见下方日志","zh-TW":"擴充套件移除失敗，請查看下方日誌","en":"Extension removal failed; inspect log output below"}

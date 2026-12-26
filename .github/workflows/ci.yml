@@ -13,6 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout armilore-appstore
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,3 +36,24 @@ jobs:
           bash package.sh
           bash tests/container.sh
           bash tests/deployment.sh
+
+      - name: Verify the exact offline catalog for this commit
+        run: |
+          set -euo pipefail
+          cd dist
+          tar -xOzf store.tar.gz apps/.revision | grep -Ex '[0-9]+'
+          sha256sum store.tar.gz > store.tar.gz.sha256
+          sha256sum --strict -c store.tar.gz.sha256
+
+      - name: Save the catalog without publishing a Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: armilore-appstore-${{ github.sha }}
+          path: |
+            dist/store.tar.gz
+            dist/store.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 14

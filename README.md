@@ -25,6 +25,7 @@
 - **Single Product, Optional Modes**: Multi-mode packages (such as `nginx` and `php`) live in one directory and appear as one card in the panel, declaring a default `deployment` and optional `alternatives` (`standalone` or `system`).
 - **Standardized Metadata**: Every package uses `data.yml` (`Schema v1`), `run.sh`, one `logo.svg` or `logo.png`, `README.md`, and `README_en.md`. Container applications include Compose templates and bind-mount definitions.
 - **Offline verification**. The Rust tool `catalogcheck` validates package layout, script references, defaults, icons, compatibility, dependencies, conflicts and Compose services. `package.sh` checks shell syntax before bundling.
+- **Offline catalog**. Successful pushes and manual runs on `main` keep a commit-specific [Actions artifact](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml) for 14 days. Extract it and run `sha256sum -c store.tar.gz.sha256`. Use `--appstore /path/to/store.tar.gz` with the panel installer. The archive is unsigned. This repository does not publish runtime binaries or create Releases.
 
 ---
 
