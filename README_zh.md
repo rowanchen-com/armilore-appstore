@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="AGPL-3.0-only" /></a>
   <a href="https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-appstore/ci.yml?branch=main&label=Catalog%20CI&style=flat-square" alt="Catalog CI" /></a>
   <img src="https://img.shields.io/badge/Schema-v1-475569?style=flat-square" alt="Catalog Schema v1" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -151,4 +151,4 @@ Environment="ARMILORE_MIRROR=https://mirror.example"
 
 ## 开源协议
 
-[MIT License](LICENSE) · Copyright © 2026 Rowan Chen.
+Armilore 应用商店 © 2026 Rowan Chen。原创清单、配方、脚本和校验器采用 [GNU AGPL 第 3 版](LICENSE)（仅此版本）。作者署名和第三方图标授权见[许可说明](apps/shared/licenses/)。通过商店安装的软件和镜像沿用各自的许可证。

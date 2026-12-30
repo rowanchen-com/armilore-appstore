@@ -3,7 +3,7 @@ name = "catalogcheck"
 version = "0.0.1"
 edition = "2024"
 rust-version = "1.89"
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 description = "Armilore application catalog validator and runtime build matrix"
 

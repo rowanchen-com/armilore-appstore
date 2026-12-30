@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rowanchen-com/armilore-appstore?color=2563eb&style=flat-square" alt="AGPL-3.0-only" /></a>
   <a href="https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/rowanchen-com/armilore-appstore/ci.yml?branch=main&label=Catalog%20CI&style=flat-square" alt="Catalog CI" /></a>
   <img src="https://img.shields.io/badge/Schema-v1-475569?style=flat-square" alt="Catalog Schema v1" />
   <img src="https://img.shields.io/badge/Arch-amd64%20%7C%20arm64-475569?style=flat-square" alt="Linux amd64 | arm64" />
@@ -151,4 +151,4 @@ The mirror receives the full URL as a path, such as `https://mirror.example/http
 
 ## License
 
-[MIT License](LICENSE) · Copyright © 2026 Rowan Chen.
+Armilore App Store © 2026 Rowan Chen. The original manifests, recipes, scripts and validator are licensed under the [GNU AGPL v3 only](LICENSE). See the [notices](apps/shared/licenses/) for attribution and third-party icons. Applications and images installed through the store retain their own licenses.

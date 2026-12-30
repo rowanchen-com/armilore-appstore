@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (c) 2026 Rowan Chen
 //! Validate a catalog without executing application hooks. Matrix output is JSON only.
 mod catalog;
 mod releases;
