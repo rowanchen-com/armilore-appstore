@@ -1,6 +1,6 @@
 services:
   mysql:
-    image: mysql:${APP_IMAGE_TAG:-8.4.13}
+    image: mysql:${APP_IMAGE_TAG:?Missing image tag}
     container_name: ${ARMILORE_CONTAINER_NAME:-armilore-mysql-docker}
     restart: unless-stopped
     ports:
@@ -10,5 +10,6 @@ services:
       - ./conf:/etc/mysql/conf.d
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-}"
       TZ: "${TZ:-Asia/Shanghai}"
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci

@@ -1,15 +1,15 @@
 # OpenSearch
 
-单节点，仅监听本机。安全插件关闭，本机任意用户均可读写，限可信单租户。
+Single-node local access with the security plugin disabled. All local users have read and write access. Trusted hosts only.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `3.10.1` · `127.0.0.1:9200` · `armilore-opensearch.service`
+Default version `3.10.1` · `127.0.0.1:9200` · `armilore-opensearch.service`
 
-请勿向外网开放端口或设置公开反向代理。本机程序都可访问数据。安装时须显式确认。
+Do not expose the local endpoint through a public proxy. The installation requires explicit confirmation that all local users are trusted.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/opensearch/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/opensearch/`

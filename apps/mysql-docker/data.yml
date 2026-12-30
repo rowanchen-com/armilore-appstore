@@ -7,79 +7,92 @@ kind: container
 deployment: container
 compatibility:
   min_panel: "0.0.1"
-  os: [linux]
   architectures: [amd64, arm64]
 lifecycle:
   verify: running
   rollback: automatic_and_manual
+  upgrade_scope: series
 homepage: "https://www.mysql.com/"
-description: {"zh-CN":"容器化多实例 MySQL 数据库（端口与数据完全隔离，可与原生 MariaDB / 其他数据库自由共存）","zh-TW":"容器化多實例 MySQL 資料庫（連接埠與資料完全隔離，可與原生 MariaDB / 其他資料庫自由共存）","en":"Containerized multi-instance MySQL database. Fully isolated ports & data; coexists freely with native MariaDB or other DB instances."}
-capabilities: [container, database.sql]
+description: {"zh-CN":"容器化多实例 MySQL 数据库（端口与数据完全隔离，可与原生 MariaDB / 其他数据库自由共存）","en":"Containerized multi-instance MySQL database. Fully isolated ports & data; coexists freely with native MariaDB or other DB instances."}
+capabilities: [container, container.rebuild, container.upgrade_backup, database.sql]
 mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/mysql-docker/data
     container: /var/lib/mysql
-    description: {"zh-CN":"MySQL 数据文件持久化目录","zh-TW":"MySQL 資料檔案持久化目錄","en":"MySQL persistent data directory"}
+    description: {"zh-CN":"MySQL 数据文件持久化目录","en":"MySQL persistent data directory"}
   - host: ${ARMILORE_ROOT}/docker/apps/mysql-docker/conf
     container: /etc/mysql/conf.d
-    description: {"zh-CN":"自定义 my.cnf 配置片段目录","zh-TW":"自訂 my.cnf 設定片段目錄","en":"Custom my.cnf configuration directory"}
+    description: {"zh-CN":"自定义 my.cnf 配置片段目录","en":"Custom my.cnf configuration directory"}
 actions:
   - id: install
-    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+    label: {"zh-CN":"安装","en":"Install"}
     fields:
       - key: tag
-        label: {"zh-CN":"镜像版本标签","zh-TW":"映象版本標籤","en":"Image Tag"}
-        type: text
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
+        type: select
+        choices: catalog/versions
         required: true
-        pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
-        version_default: true
+        install_only: true
       - key: bind
-        label: {"zh-CN":"监听地址","zh-TW":"監聽位址","en":"Bind Address"}
+        label: {"zh-CN":"监听地址","en":"Bind Address"}
         type: select
         options: ["127.0.0.1", "0.0.0.0"]
         default: "127.0.0.1"
         required: true
         display:
-          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","zh-TW":"127.0.0.1（僅本機存取，推薦）","en":"127.0.0.1 (Loopback only — recommended)"}
-          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","zh-TW":"0.0.0.0（允許外部連線）","en":"0.0.0.0 (All interfaces)"}
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
       - key: port
-        label: {"zh-CN":"服务端口","zh-TW":"服務連接埠","en":"Port"}
+        label: {"zh-CN":"服务端口","en":"Port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
         default: "3306"
-        hint: {"zh-CN":"若本机已安装原生数据库占用 3306，请修改为 3307/3308 等空闲端口即可共存。","zh-TW":"若本機已安裝原生資料庫佔用 3306，請修改為 3307/3308 等閒置連接埠即可共存。","en":"Use a free port such as 3307 or 3308 if native MySQL/MariaDB already binds 3306."}
+        hint: {"zh-CN":"若本机已安装原生数据库占用 3306，请修改为 3307/3308 等空闲端口即可共存。","en":"Use a free port such as 3307 or 3308 if native MySQL/MariaDB already binds 3306."}
+      - key: timezone
+        label: {"zh-CN":"容器时区","en":"Container time zone"}
+        type: select
+        options: ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong", "Asia/Tokyo", "Asia/Ho_Chi_Minh", "UTC", "Europe/London", "Europe/Moscow", "America/New_York", "America/Los_Angeles"]
+        default: "Asia/Shanghai"
+        required: true
+      - key: database
+        install_only: true
+        label: {"zh-CN":"初始数据库（可选）","en":"Initial database (optional)"}
+        type: text
+        required: false
+        pattern: "[A-Za-z][A-Za-z0-9_]{0,63}"
+        hint: {"zh-CN":"仅在首次初始化数据目录时创建。用字母开头，可含数字和下划线。","en":"Created on first initialization only. Start with a letter and use letters, digits or underscores."}
       - key: root_password
-        label: {"zh-CN":"Root 管理员密码","zh-TW":"Root 管理員密碼","en":"Root Password"}
+        install_only: true
+        label: {"zh-CN":"初始 root 密码","en":"Initial root password"}
         type: password
         required: true
         pattern: "[A-Za-z0-9_!@%+=.:-]{8,128}"
-        hint: {"zh-CN":"至少 8 位强密码，用于 MySQL root 管理员登录。","zh-TW":"至少 8 位強密碼，用於 MySQL root 管理員登入。","en":"Strong password (at least 8 chars) for the MySQL root user."}
+        hint: {"zh-CN":"至少 8 位强密码，用于 MySQL root 管理员登录。","en":"Strong password (at least 8 chars) for the MySQL root user."}
   - id: upgrade
-    label: {"zh-CN":"更新镜像","zh-TW":"更新映象","en":"Upgrade Image"}
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
       - key: tag
-        label: {"zh-CN":"目标镜像标签","zh-TW":"目標映象標籤","en":"Target Image Tag"}
-        type: text
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
+        type: select
+        choices: catalog/versions
         required: true
-        pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
-        version_default: true
   - id: rollback
-    label: {"zh-CN":"回退版本","zh-TW":"回退版本","en":"Rollback Version"}
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
   - id: start
-    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+    label: {"zh-CN":"启动","en":"Start"}
   - id: restart
-    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
   - id: rebuild
-    label: {"zh-CN":"重建容器","zh-TW":"重建容器","en":"Rebuild Container"}
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
     destructive: true
   - id: stop
-    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
   - id: logs
-    label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载","zh-TW":"解除安裝","en":"Uninstall"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

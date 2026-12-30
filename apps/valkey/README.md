@@ -1,15 +1,15 @@
 # Valkey
 
-源码构建，支持 AOF 和 RDB。与 Redis 同机安装请更换端口。
+Source build with AOF and RDB. Select a separate port when running alongside Redis.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `9.2.2` · `127.0.0.1:6379` · `armilore-valkey.service`
+Default version `9.2.2` · `127.0.0.1:6379` · `armilore-valkey.service`
 
-默认开启每秒同步 AOF 与 RDB。持久化快照和 Redis 不共用。
+Defaults to AOF with a one-second sync interval and RDB snapshots. Data is separate from Redis.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/valkey/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/valkey/`

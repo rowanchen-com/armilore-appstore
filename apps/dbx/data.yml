@@ -7,81 +7,86 @@ kind: container
 deployment: container
 compatibility:
   min_panel: "0.0.1"
-  os: [linux]
   architectures: [amd64, arm64]
 lifecycle:
   verify: running
   rollback: automatic_and_manual
 homepage: "https://github.com/t8y2/dbx"
-description: {"zh-CN":"现代化多引擎 Web 数据库管理平台（容器部署，支持 MySQL / PostgreSQL / Redis / SQLite 等）","zh-TW":"現代化多引擎 Web 資料庫管理平台（容器部署，支援 MySQL / PostgreSQL / Redis / SQLite 等）","en":"Modern multi-engine web database studio (Docker Compose, supports MySQL, PostgreSQL, Redis, SQLite, and more)"}
-capabilities: [container]
+description: {"zh-CN":"现代化多引擎 Web 数据库管理平台（容器部署，支持 MySQL / PostgreSQL / Redis / SQLite 等）","en":"Modern multi-engine web database studio (Docker Compose, supports MySQL, PostgreSQL, Redis, SQLite, and more)"}
+capabilities: [container, container.rebuild, container.upgrade_backup]
 mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/dbx/data
     container: /app/data
-    description: {"zh-CN":"数据库元信息、连接配置、密钥与插件目录","zh-TW":"資料庫中繼資料、連線設定、金鑰與外掛目錄","en":"SQLite metadata, encryption key, connection profiles, and plugins"}
+    description: {"zh-CN":"数据库元信息、连接配置、密钥与插件目录","en":"SQLite metadata, encryption key, connection profiles, and plugins"}
   - host: ${ARMILORE_ROOT}/docker/apps/dbx/backups
     container: /app/backups
-    description: {"zh-CN":"数据库导出与备份归档目录","zh-TW":"資料庫匯出與備份歸檔目錄","en":"Database export and backup archives"}
+    description: {"zh-CN":"数据库导出与备份归档目录","en":"Database export and backup archives"}
   - host: ${ARMILORE_ROOT}/docker/apps/dbx/logs
     container: /app/logs
-    description: {"zh-CN":"应用持久化日志目录","zh-TW":"應用持久化日誌目錄","en":"Persistent application logs"}
+    description: {"zh-CN":"应用持久化日志目录","en":"Persistent application logs"}
 actions:
   - id: install
-    label: {"zh-CN":"安装","zh-TW":"安裝","en":"Install"}
+    label: {"zh-CN":"安装","en":"Install"}
     fields:
       - key: tag
-        label: {"zh-CN":"镜像版本标签","zh-TW":"映象版本標籤","en":"Image Tag"}
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
         type: text
         required: true
         pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
         version_default: true
-        hint: {"zh-CN":"默认使用商店推荐的版本，也可填写 latest 或其他上游标签。","zh-TW":"預設使用商店建議的版本，亦可填寫 latest 或其他上游標籤。","en":"Defaults to the catalog version; you may also specify latest or another upstream tag."}
+        hint: {"zh-CN":"默认使用商店推荐的版本，也可填写 latest 或其他上游标签。","en":"Defaults to the catalog version; you may also specify latest or another upstream tag."}
       - key: bind
-        label: {"zh-CN":"监听地址","zh-TW":"監聽位址","en":"Bind Address"}
+        label: {"zh-CN":"监听地址","en":"Bind Address"}
         type: select
         options: ["127.0.0.1", "0.0.0.0"]
         default: "127.0.0.1"
         required: true
         display:
-          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机，推荐配合 Nginx 反代）","zh-TW":"127.0.0.1（僅本機，推薦搭配 Nginx 反向代理）","en":"127.0.0.1 (Loopback only — recommended behind Nginx)"}
-          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部直连端口）","zh-TW":"0.0.0.0（允許外部直連連接埠）","en":"0.0.0.0 (All interfaces — direct port exposure)"}
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机，推荐配合 Nginx 反代）","en":"127.0.0.1 (Loopback only — recommended behind Nginx)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部直连端口）","en":"0.0.0.0 (All interfaces — direct port exposure)"}
       - key: port
-        label: {"zh-CN":"宿主机端口","zh-TW":"宿主機連接埠","en":"Host Port"}
+        label: {"zh-CN":"宿主机端口","en":"Host Port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
         default: "4224"
+      - key: timezone
+        label: {"zh-CN":"容器时区","en":"Container time zone"}
+        type: select
+        options: ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong", "Asia/Tokyo", "Asia/Ho_Chi_Minh", "UTC", "Europe/London", "Europe/Moscow", "America/New_York", "America/Los_Angeles"]
+        default: "Asia/Shanghai"
+        required: true
       - key: password
-        label: {"zh-CN":"访问密码（可选）","zh-TW":"存取密碼（選填）","en":"Access Password (Optional)"}
+        label: {"zh-CN":"访问密码（可选）","en":"Access Password (Optional)"}
         type: password
         required: false
-        hint: {"zh-CN":"留空则不启用 DBX_PASSWORD；若公网暴露请务必设置强密码或配合 HTTPS 反向代理。","zh-TW":"留空則不啟用 DBX_PASSWORD；若公開存取請務必設定強密碼或搭配 HTTPS 反向代理。","en":"Leave empty to skip DBX_PASSWORD; set a strong password if exposing externally."}
+        hint: {"zh-CN":"留空则不启用 DBX_PASSWORD；若公网暴露请务必设置强密码或配合 HTTPS 反向代理。","en":"Leave empty to skip DBX_PASSWORD; set a strong password if exposing externally."}
   - id: upgrade
-    label: {"zh-CN":"更新镜像","zh-TW":"更新映象","en":"Upgrade Image"}
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
       - key: tag
-        label: {"zh-CN":"目标镜像标签","zh-TW":"目標映象標籤","en":"Target Image Tag"}
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
         type: text
         required: true
         pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
         version_default: true
   - id: rollback
-    label: {"zh-CN":"回退版本","zh-TW":"回退版本","en":"Rollback Version"}
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
   - id: start
-    label: {"zh-CN":"启动","zh-TW":"啟動","en":"Start"}
+    label: {"zh-CN":"启动","en":"Start"}
   - id: restart
-    label: {"zh-CN":"重启","zh-TW":"重啟","en":"Restart"}
+    label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
   - id: rebuild
-    label: {"zh-CN":"重建容器","zh-TW":"重建容器","en":"Rebuild Container"}
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
     destructive: true
   - id: stop
-    label: {"zh-CN":"停止","zh-TW":"停止","en":"Stop"}
+    label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
   - id: logs
-    label: {"zh-CN":"运行日志","zh-TW":"執行日誌","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","zh-TW":"解除安裝（保留資料目錄）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
     destructive: true

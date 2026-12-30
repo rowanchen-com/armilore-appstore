@@ -56,7 +56,7 @@ thread_stack = 256K
 tmp_table_size = 64M
 max_heap_table_size = 64M
 myisam_sort_buffer_size = 32M
-innodb_buffer_pool_size = 256M
+innodb_buffer_pool_size = ${ARG_INNODB_BUFFER_POOL_SIZE:-256M}
 innodb_log_buffer_size = 16M
 innodb_flush_log_at_trx_commit = 1
 innodb_lock_wait_timeout = 50
@@ -113,12 +113,23 @@ EOF
     umask 022
 }
 
-mysql_client_exec() {
+mysql_client_args() {
     if [[ -f $MYSQL_CLIENT_CNF ]]; then
-        "$MYSQL_CLI" --defaults-file="$MYSQL_CLIENT_CNF" "$@"
+        connection=(--defaults-file="$MYSQL_CLIENT_CNF")
     else
-        "$MYSQL_CLI" --socket="$MYSQL_SOCK" -u root "$@"
+        connection=(--socket="$MYSQL_SOCK" -u root)
     fi
+}
+
+mysql_client_exec() {
+    local -a connection
+    mysql_client_args
+    "$MYSQL_CLI" "${connection[@]}" "$@"
+}
+
+mysql_database_flags() {
+    dump_flags=(--single-transaction --quick --hex-blob --no-tablespaces --default-character-set=utf8mb4)
+    if [[ $product != mariadb ]]; then dump_flags+=(--set-gtid-purged=OFF); fi
 }
 
 mysql_dump_exec() {
@@ -129,13 +140,18 @@ mysql_dump_exec() {
     fi
 }
 
+# The prebuilt SQL packages link against Ubuntu 24.04 system libraries.
+sql_prebuilt_host() (
+    source /etc/os-release
+    [[ ${ID,,} == ubuntu && $VERSION_ID. == 24.04.* ]]
+)
+
 sql_archive() {
     local method="${ARG_BUILD:-auto}" tag="${ARMILORE_RELEASE_TAG:?}" status sums
     local name="$product-$ver-linux-$arch.tar.gz"
     if [[ $method == auto ]]; then
         method=source
-        # The precompiled binaries use the Ubuntu 24.04 ABI and its shared libraries.
-        if (source /etc/os-release; [[ $ID == ubuntu && $VERSION_ID == 24.04 ]]); then
+        if sql_prebuilt_host; then
             sums="$(armilore_download_url "$tag" SHA256SUMS.txt)"
             status="$(curl -q --proto '=https' --proto-redir '=https' -sSLI --retry 2 \
                 --connect-timeout 15 --max-time 50 -o /dev/null -w '%{http_code}' "$sums")"
@@ -149,7 +165,7 @@ sql_archive() {
     case "$method" in
         source) host_compile "$product" "$ver" "$bundle" "$arch" ;;
         prebuilt)
-            (source /etc/os-release; [[ $ID == ubuntu && $VERSION_ID == 24.04 ]]) || {
+            sql_prebuilt_host || {
                 echo "Select source on systems other than Ubuntu 24.04" >&2; return 2; }
             armilore_fetch_verified "$tag" "$name" "$bundle"
             (export DEBIAN_FRONTEND=noninteractive
@@ -184,6 +200,7 @@ install_or_upgrade_mysql() (
         else
             [[ $root_pw =~ ^[A-Za-z0-9_!@%+=.:-]{12,100}$ && $bind =~ ^(127\.0\.0\.1|0\.0\.0\.0)$ ]] || exit 2
             [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || exit 2
+            [[ ${ARG_INNODB_BUFFER_POOL_SIZE:-256M} =~ ^(128M|256M|512M|1G|2G|4G)$ ]] || exit 2
             if [[ -e $MYSQL_CLIENT_CNF || -e $MYSQL_CONF || ( -d $MYSQL_DIR/data && -n $(ls -A "$MYSQL_DIR/data") ) ]]; then
                 echo "Untracked SQL files found. Preserve and recover them before installing." >&2
                 exit 1
@@ -293,7 +310,53 @@ case "$1" in
         rm -rf "${MYSQL_DIR}/bin" "${MYSQL_DIR}/lib" "${MYSQL_DIR}/share" "${MYSQL_DIR}/scripts"
         echo "Standalone $product binaries removed. Data directory preserved at ${MYSQL_DIR}/data."
         ;;
-    inventory|inventory_accounts|tables|revoke|grant|list|users|create|user|password|backup|dump|drop|restore)
+    inventory_slow_log)
+        # Read the recipe's own regular log only. Emit numeric fields, never SQL or client text.
+        file="$MYSQL_DIR/logs/slow.log"
+        [[ $(mysql_client_exec -BN -e 'SELECT @@GLOBAL.slow_query_log_file') == "$file" ]] || {
+            echo "Slow log path differs from the managed log" >&2
+            exit 2
+        }
+        [[ ! -L $MYSQL_DIR && ! -L $MYSQL_DIR/logs && ! -L $file ]] || exit 2
+        [[ -e $file ]] || exit 0
+        [[ -f $file ]] || exit 2
+        LC_ALL=C tail -c 2097152 -- "$file" | LC_ALL=C awk '
+            function emit(ts) {
+                if (!pending) return
+                printf "{\"started\":%s,\"duration_ms\":%.3f,\"lock_ms\":%.3f,\"sent\":%.0f,\"examined\":%.0f}\n", ts, duration*1000, lock*1000, sent, examined
+                pending=0
+            }
+            /^# Query_time: / {
+                emit("null")
+                if ($3 !~ /^[0-9]+([.][0-9]+)?$/ || $4 != "Lock_time:" || $5 !~ /^[0-9]+([.][0-9]+)?$/) next
+                if ($6 != "Rows_sent:" || $7 !~ /^[0-9]+$/ || $8 != "Rows_examined:" || $9 !~ /^[0-9]+$/) next
+                duration=$3; lock=$5; sent=$7; examined=$9; pending=1
+            }
+            /^SET timestamp=[0-9]+([.][0-9]+)?;$/ && pending { emit(sprintf("%.0f",int(substr($0,15)+0))) }
+            END { emit("null") }
+        ' | tail -n 50
+        ;;
+    inventory_export)
+        [[ $ARG_DATABASE =~ ^[a-z][a-z0-9_]{0,47}$ ]] || exit 2
+        case "$ARG_DATABASE" in mysql|information_schema|performance_schema|sys) exit 2;; esac
+        mysql_client_args
+        mysql_database_flags
+        dump_flags+=(--skip-triggers --skip-add-drop-table --skip-add-locks)
+        exec "$MYSQL_DUMP" "${connection[@]}" "${dump_flags[@]}" "$ARG_DATABASE"
+        ;;
+    inventory_import)
+        [[ $ARG_DATABASE =~ ^[a-z][a-z0-9_]{0,47}$ && $ARG_FORMAT == sql ]] || exit 2
+        case "$ARG_DATABASE" in mysql|information_schema|performance_schema|sys) exit 2;; esac
+        mysql_client_args
+        exec "$MYSQL_CLI" "${connection[@]}" --batch --binary-mode --local-infile=0 --skip-reconnect \
+            --max-allowed-packet=1G --default-character-set=utf8mb4 --database="$ARG_DATABASE"
+        ;;
+    inventory_diagnostics)
+        # The panel supplies fixed inventory queries via stdin.
+        mysql_client_args
+        exec "$MYSQL_CLI" "${connection[@]}" --batch --skip-column-names --binary-mode --default-character-set=utf8mb4 --skip-reconnect
+        ;;
+    inventory|inventory_accounts|tables|revoke|grant|list|users|create|provision|user|password|drop-user|backup|dump|drop|restore)
         sql_service "$1" "$product" mysql_client_exec mysql_dump_exec
         ;;
     *) exit 2 ;;

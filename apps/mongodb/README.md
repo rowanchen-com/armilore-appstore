@@ -1,15 +1,15 @@
 # MongoDB
 
-按系统与架构匹配官方包，包含 mongosh，启用本机 admin 认证。
+Platform-specific upstream binaries with mongosh and authenticated local admin access.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `9.0.9` · `127.0.0.1:27017` · `armilore-mongodb.service`
+Default version `9.0.9` · `127.0.0.1:27017` · `armilore-mongodb.service`
 
-支持 Ubuntu 22.04 和 24.04、RHEL 9.3 系列对应平台和 Debian 12 amd64。x86_64 需要 AVX。软件包自带 mongosh。
+Available for Ubuntu 22.04 and 24.04, Rocky Linux and AlmaLinux 9.x starting at 9.3, and Debian 12 (amd64 only). AVX is required on x86_64. Includes mongosh.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/mongodb/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/mongodb/`

@@ -1,15 +1,15 @@
 # PostgreSQL
 
-源码构建，支持 SCRAM 认证、扩展、角色授权和单库恢复。
+Source build with SCRAM, extensions, roles and per-database restore.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `18.7` · `127.0.0.1:5432` · `armilore-postgresql.service`
+Default version `18.7` · `127.0.0.1:5432` · `armilore-postgresql.service`
 
-按需编译扩展，随后在目标库中启用。升级会重建原来选中的扩展。pg_cron 在 postgres 库中运行。跨大版本应另行迁移，外置表空间和 WAL 需要独立备份方案。
+Select optional extensions to build, then enable them in the destination database. Upgrades rebuild the saved selection. pg_cron runs in postgres. Plan a separate migration for major versions or external tablespaces and WAL.
 
-## 维护
+## Maintenance
 
-支持全库导出、单库备份和空库恢复。删除单库前先保存备份。升级仅限兼容版本，新系列请使用逻辑迁移。
+Use full exports and individual dumps. Restore an individual dump into an empty database. Dropping a database first saves a dump. Use a logical migration for a different series.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/postgresql/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/postgresql/`

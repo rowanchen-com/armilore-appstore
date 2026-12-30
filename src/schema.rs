@@ -1,5 +1,4 @@
-//! Strict schema v1. Fields consumed only by the panel still need type checking here.
-#![allow(dead_code)]
+//! Typed application and release metadata for the catalog validator.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -7,6 +6,7 @@ use std::collections::BTreeMap;
 pub type Labels = BTreeMap<String, String>;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub schema_version: u32,
     pub id: String,
@@ -18,16 +18,6 @@ pub struct Manifest {
     pub homepage: String,
     #[serde(default)]
     pub capabilities: Vec<String>,
-    #[serde(default)]
-    pub alternatives: Vec<Target>,
-    // Read the remaining root keys as a Target with the same strict rules as alternatives.
-    #[serde(flatten)]
-    pub primary: yaml_serde::Mapping,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Target {
     pub deployment: String,
     pub compatibility: Compatibility,
     pub lifecycle: Lifecycle,
@@ -38,12 +28,8 @@ pub struct Target {
     #[serde(default)]
     pub conflicts: Vec<String>,
     #[serde(default)]
-    pub tools: Vec<String>,
-    #[serde(default)]
     pub mounts: Vec<Mount>,
-    #[serde(default)]
-    pub messages: BTreeMap<String, Labels>,
-    pub inventory: Option<Inventory>,
+    pub inventory: Option<SqlInventory>,
     pub workbench: Option<Workbench>,
 }
 
@@ -52,10 +38,20 @@ pub struct Target {
 pub struct Compatibility {
     pub min_panel: String,
     pub max_panel: Option<String>,
-    pub os: Vec<String>,
     pub architectures: Vec<String>,
     #[serde(default)]
-    pub distributions: Vec<String>,
+    pub platforms: Vec<Platform>,
+}
+
+#[derive(Deserialize, Eq, Ord, PartialEq, PartialOrd)]
+#[serde(deny_unknown_fields)]
+pub struct Platform {
+    pub id: String,
+    pub series: String,
+    #[serde(default)]
+    pub min_version: String,
+    #[serde(default)]
+    pub arch: String,
 }
 
 #[derive(Deserialize)]
@@ -76,10 +72,7 @@ pub struct Action {
     pub fields: Vec<Field>,
     #[serde(default)]
     pub destructive: bool,
-    pub when: Option<BTreeMap<String, String>>,
     pub resource: Option<String>,
-    pub retryfield: Option<String>,
-    pub targetcapability: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -91,23 +84,35 @@ pub struct Field {
     pub options: Option<Vec<String>>,
     pub default: String,
     pub version_default: bool,
+    pub install_only: bool,
     pub required: bool,
+    pub advanced: bool,
     pub pattern: String,
     pub hint: Labels,
     pub choices: String,
     pub suggest: String,
+    pub option_platforms: BTreeMap<String, Vec<Platform>>,
     pub display: BTreeMap<String, Labels>,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct Inventory {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SqlInventory {
+    #[serde(default)]
+    pub diagnostics: String,
+    #[serde(default)]
+    pub sql_import: bool,
+    #[serde(default)]
+    pub sql_copy: bool,
+    pub columns: Vec<InventoryColumn>,
+    pub account_columns: Vec<InventoryColumn>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryColumn {
     pub key: String,
     pub label: Labels,
-    pub views: Vec<Inventory>,
-    pub columns: Vec<Field>,
-    pub actions: Vec<String>,
-    pub create: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -121,16 +126,37 @@ pub struct Mount {
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Workbench {
+    pub fastcgi_socket: String,
+    pub config_check: String,
+    pub tuning: String,
+    pub extensions: Vec<Extension>,
     pub service_units: Vec<String>,
-    pub process_names: Vec<String>,
     pub config_path: String,
-    pub config_fallbacks: Vec<String>,
     pub secondary_config_path: String,
-    pub secondary_config_fallbacks: Vec<String>,
     pub secondary_label: String,
     pub log_path: String,
-    pub log_fallbacks: Vec<String>,
     pub tune_fields: Vec<TuneField>,
+    pub tune_overrides: Vec<TuneOverride>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TuneOverride {
+    pub path: String,
+    #[serde(default)]
+    pub section: String,
+    pub fields: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extension {
+    pub slug: String,
+    pub name: String,
+    pub package: String,
+    #[serde(default)]
+    pub manual_on: Vec<String>,
+    pub description: Labels,
 }
 
 #[derive(Deserialize, Default)]
@@ -151,15 +177,7 @@ pub struct TuneField {
 #[serde(default, deny_unknown_fields)]
 pub struct Release {
     pub version: String,
-    pub default: bool,
-    pub release_tag: String,
     pub source_sha256: String,
     pub files: Vec<String>,
-    pub branch: String,
-    pub socket: String,
-    pub service: String,
     pub image: String,
-    pub default_port: u16,
-    pub default_bind: String,
-    pub mounts: Vec<String>,
 }

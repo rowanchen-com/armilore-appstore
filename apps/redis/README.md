@@ -1,15 +1,15 @@
 # Redis
 
-源码构建，支持密码、内存上限、AOF 和 RDB。
+Source build with authentication, a memory limit and AOF or RDB persistence.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `8.12.2` · `127.0.0.1:6379` · `armilore-redis.service`
+Default version `8.12.2` · `127.0.0.1:6379` · `armilore-redis.service`
 
-默认开启 AOF 每秒同步与 RDB，可单独选择 RDB。内存用尽时默认拒绝新增写入。
+By default AOF syncs once per second alongside RDB snapshots. RDB-only mode is optional. The default policy rejects writes when out of memory.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/redis/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/redis/`

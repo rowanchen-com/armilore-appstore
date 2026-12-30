@@ -32,13 +32,7 @@ struct Options {
 }
 
 fn main() -> ExitCode {
-    // Accept the previous single-dash CLI syntax for existing release automation.
-    let options = Options::parse_from(std::env::args_os().map(|arg| match arg.to_str() {
-        Some("-panel" | "-matrix" | "-select" | "-require-source") => {
-            format!("-{}", arg.to_string_lossy()).into()
-        }
-        _ => arg,
-    }));
+    let options = Options::parse();
     match run(options) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
@@ -59,23 +53,23 @@ fn run(options: Options) -> Result<()> {
     if let Some(id) = options.matrix {
         let product = products
             .iter()
-            .find(|p| p.id == id)
+            .find(|p| p.manifest.id == id)
             .with_context(|| format!("unknown application {id}"))?;
         ensure!(
-            product.targets[0].deployment == "standalone",
+            product.manifest.deployment == "standalone",
             "{id} is not standalone"
         );
+        let version = match options.select.as_str() {
+            "default" => product.manifest.version.as_str(),
+            choice => choice,
+        };
         let matrix = product
             .releases
-            .matrix(&options.select, options.require_source)?;
+            .matrix(&id, version, options.require_source)?;
         println!("{}", serde_json::to_string(&matrix)?);
     } else {
         ensure!(options.select == "all", "--select requires --matrix");
-        let targets: usize = products.iter().map(|p| p.targets.len()).sum();
-        println!(
-            "Catalog schema v1: {} applications, {targets} deployment targets",
-            products.len()
-        );
+        println!("Catalog schema v1: {} applications", products.len());
     }
     Ok(())
 }

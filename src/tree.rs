@@ -15,6 +15,7 @@ pub static NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$").unwrap());
 pub static ASSET: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]*\.(ini|conf|toml|json|yml)$").unwrap());
+static LOCALE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z]{2}(?:-[A-Z]{2})?$").unwrap());
 static SCRIPT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9-]*\.sh$").unwrap());
 // Include literal paths passed to source, bash, assignments and install commands.
 static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
@@ -22,6 +23,10 @@ static REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static DEFAULT_REF: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"^install_default\s+["']?([a-z0-9.-]+)["']?\s"#).unwrap());
+
+pub fn valid_locale(tag: &str) -> bool {
+    LOCALE.is_match(tag)
+}
 
 fn config_name(file: &str) -> bool {
     ASSET.is_match(file) && !matches!(file, "data.yml" | "sources.ini" | "docker-compose.yml")
@@ -48,7 +53,7 @@ pub fn yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 fn allowed(path: &str) -> bool {
-    if path == ".revision" {
+    if matches!(path, ".revision" | "shared/compose.yml") {
         return true;
     }
     let Some((app, rel)) = path.split_once('/') else {
@@ -61,6 +66,11 @@ fn allowed(path: &str) -> bool {
         return SCRIPT.is_match(file);
     }
     if app == "shared" {
+        if let Some(file) = rel.strip_prefix("tuning/") {
+            return file
+                .strip_suffix(".yml")
+                .is_some_and(|stem| NAME.is_match(stem));
+        }
         return rel
             .strip_prefix("licenses/")
             .and_then(|p| p.strip_suffix(".txt"))
@@ -77,8 +87,11 @@ fn allowed(path: &str) -> bool {
     }
     matches!(
         rel,
-        "data.yml" | "logo.svg" | "logo.png" | "run.sh" | "README.md" | "README_en.md"
-    )
+        "data.yml" | "logo.svg" | "logo.png" | "run.sh" | "README.md"
+    ) || rel
+        .strip_prefix("README_")
+        .and_then(|name| name.strip_suffix(".md"))
+        .is_some_and(|language| language != "en" && valid_locale(language))
 }
 
 pub fn validate(root: &Path) -> Result<()> {

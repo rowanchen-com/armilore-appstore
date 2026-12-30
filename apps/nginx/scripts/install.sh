@@ -1,21 +1,4 @@
 #!/usr/bin/env bash
-source ../shared/scripts/deploy.sh
-source ../shared/scripts/build.sh
-
-NGINX_DIR="${ARMILORE_SERVER_DIR}/nginx"
-NGINX_BIN="${NGINX_DIR}/sbin/nginx"
-NGINX_CONF="${NGINX_DIR}/conf/nginx.conf"
-UNIT_NAME="armilore-nginx.service"
-UNIT_FILE="/etc/systemd/system/${UNIT_NAME}"
-RELEASE_TAG="${ARMILORE_RELEASE_TAG:-${ARMILORE_DEFAULT_TAG:-}}"
-if [[ -z $RELEASE_TAG && -n ${ARMILORE_APP_VERSION:-} ]]; then
-    RELEASE_TAG="pkg-nginx-$ARMILORE_APP_VERSION"
-fi
-
-nginx_cmd() {
-    "$NGINX_BIN" -p "$NGINX_DIR" -c "$NGINX_CONF" "$@"
-}
-
 ensure_nginx_dirs() {
     mkdir -p \
         "${NGINX_DIR}/conf/sites-available" \
@@ -97,6 +80,7 @@ http {
     zstd_min_length 1024;
     zstd_types text/plain text/css text/xml application/json application/javascript application/xml+rss image/svg+xml font/woff2;
 
+    include ${NGINX_DIR}/conf/custom.d/*.conf;
     include ${NGINX_DIR}/conf/sites-enabled/*.conf;
 }
 EOF
@@ -142,12 +126,12 @@ install_or_upgrade() (
     trap 'rm -rf -- "${stage:?}"' EXIT
 
     echo '[progress] 15'
-    resolve_profile "$NGINX_DIR"
-    runtime_archive nginx "$ARMILORE_APP_VERSION" "$arch" "$RELEASE_TAG" "$bundle"
+    validate_modules dav_ext,cache_purge,image_filter
+    runtime_archive nginx "$ARMILORE_APP_VERSION" "$arch" "${ARMILORE_RELEASE_TAG:?}" "$bundle"
 
     echo '[progress] 55'
     tar --no-same-owner -xzf "$bundle" -C "$stage"
-    [[ -x $stage/sbin/nginx && -s $stage/conf/mime.types && -f $stage/VERSION ]] || { echo 'Incomplete Nginx bundle' >&2; exit 1; }
+    [[ -x $stage/sbin/nginx && -s $stage/conf/mime.types && -s $stage/conf/fastcgi_params && -f $stage/VERSION ]] || { echo 'Incomplete Nginx bundle' >&2; exit 1; }
     local reported
     reported="$("$stage/sbin/nginx" -v 2>&1)"
     if [[ $(<"$stage/VERSION") != "$ARMILORE_APP_VERSION" || $reported != "nginx version: nginx/$ARMILORE_APP_VERSION" ]]; then
@@ -156,9 +140,8 @@ install_or_upgrade() (
     fi
     armilore_ensure_web_user
     mkdir -p "$NGINX_DIR"
-    deployment_begin "$NGINX_DIR" "$UNIT_NAME" conf
-    printf '%s\n' "$ARG_PROFILE" > "$stage/PROFILE"
-    deployment_swap sbin lib modules VERSION PROFILE
+    deployment_begin "$NGINX_DIR" "$UNIT_NAME" conf "$mode"
+    deployment_swap sbin lib modules VERSION
 
     # Seed standard Nginx base files (mime.types, fastcgi_params, etc.) without overwriting user configs
     mkdir -p "${NGINX_DIR}/conf"
@@ -179,65 +162,5 @@ install_or_upgrade() (
     nginx_cmd -t
     deployment_start "$mode"
     "$NGINX_BIN" -V 2>&1
-    deployment_commit
+    deployment_commit "$ARMILORE_APP_VERSION"
 )
-
-case "$1" in
-    detect)
-        if [[ ! -x $NGINX_BIN ]]; then
-            echo absent
-            exit 0
-        fi
-        ver="$("$NGINX_BIN" -v 2>&1 | sed -n 's/.*nginx\/\([0-9A-Za-z._-]*\).*/\1/p' | head -1)"
-        [[ -z $ver && -f "${NGINX_DIR}/VERSION" ]] && ver="$(cat "${NGINX_DIR}/VERSION")"
-        status="stopped"
-        if systemctl is-active --quiet "$UNIT_NAME"; then status="running"; fi
-        if [[ ${CHECK_UPDATES:-0} == 1 ]]; then
-            remote_ver="$(curl --proto '=https' --proto-redir '=https' -fsSL --max-time 5 "$(armilore_download_url "$RELEASE_TAG" "VERSION")" 2>/dev/null | tr -d '\r\n' || true)"
-            if [[ -z $remote_ver ]]; then
-                printf '%s\t%s\t\tunknown\n' "$status" "$ver"
-                exit 0
-            fi
-            if newer_version "$ver" "$remote_ver"; then
-                printf '%s\t%s\t%s\n' "$status" "$ver" "$remote_ver"
-                exit 0
-            fi
-        fi
-        printf '%s\t%s\n' "$status" "$ver"
-        ;;
-    install)
-        install_or_upgrade install ;;
-    upgrade)
-        install_or_upgrade upgrade ;;
-    test)
-        auth_dir="$ARMILORE_SERVER_DIR/htpasswd"
-        if [[ -d $auth_dir ]]; then
-            chgrp www-data "$auth_dir"
-            chmod 0710 "$auth_dir"
-            find "$auth_dir" -maxdepth 1 -type f -name '*.htpasswd' -exec chgrp www-data {} +
-        fi
-        nginx_cmd -t ;;
-    reload)
-        nginx_cmd -t
-        systemctl reload "$UNIT_NAME" ;;
-    start|stop|restart)
-        systemctl "$1" "$UNIT_NAME" ;;
-    sites)
-        ls -la "${NGINX_DIR}/conf/sites-enabled" "${NGINX_DIR}/conf/custom.d" 2>/dev/null || true ;;
-    modules)
-        "$NGINX_BIN" -V 2>&1 ;;
-    logs)
-        journalctl -u "$UNIT_NAME" --no-pager -n 100
-        if [[ -f "${NGINX_DIR}/logs/error.log" ]]; then
-            printf '\n--- %s/logs/error.log ---\n' "$NGINX_DIR"
-            tail -n 100 "${NGINX_DIR}/logs/error.log"
-        fi ;;
-    uninstall)
-        systemctl disable --now "$UNIT_NAME" 2>/dev/null || true
-        rm -f "$UNIT_FILE"
-        systemctl daemon-reload
-        rm -rf "${NGINX_DIR}/sbin" "${NGINX_DIR}/lib" "${NGINX_DIR}/modules" "${NGINX_DIR}/temp" "${NGINX_DIR}/run"
-        echo "Armilore Nginx uninstalled (site configs and logs preserved under ${NGINX_DIR}/conf and ${NGINX_DIR}/logs)." ;;
-    *)
-        exit 2 ;;
-esac

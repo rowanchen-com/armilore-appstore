@@ -20,9 +20,23 @@
 
 ## Overview
 
-`armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same source recipes as local installations.
+`armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same dependency lists and recipes as local installations.
 
-- **Standardized Metadata**: Every package uses `data.yml` (`Schema v1`), `run.sh`, one `logo.svg` or `logo.png`, `README.md`, and `README_en.md`. Container applications include Compose templates and bind-mount definitions.
+Supported hosts (amd64 and arm64) include Debian 12/13, Ubuntu 22.04/24.04/26.04 LTS, Rocky Linux 9/10, AlmaLinux 9/10 and OpenCloudOS 9. Nginx and PHP packages are built on AlmaLinux 9. MySQL, MariaDB and Percona packages target Ubuntu 24.04 only. Other supported systems build them locally. See [MongoDB](apps/mongodb/README.md) for its platform list.
+
+For PHP source builds and extensions, the recipes use EPEL on Rocky Linux and AlmaLinux, or EPOL on OpenCloudOS 9. They install the extra repository package if it is missing. CRB is enabled only for the dependency transaction on Rocky Linux and AlmaLinux.
+
+Use `compatibility.platforms` for specific releases such as `{ id: debian, series: "12", arch: amd64 }`. A `min_version` applies only within the named series. For a select field in `install` or `upgrade`, map options to releases with `option_platforms`. Leave at least one option unrestricted. If a default is unavailable, the panel selects the first available option.
+
+Declare installation fields and writable settings in each app’s `data.yml`. `workbench.tuning` selects `apps/shared/tuning/<name>.yml` for groups, translations and presets. Use `suggest: workbench/extensions` to share the extension list between installation and management. Compose templates live in `apps/shared/compose.yml`. Keep English and Simplified Chinese labels as the required baseline. Additional locale labels are optional and use the same schema. All locales share the same Compose YAML.
+
+Use `directive`, `terminated`, `ini`, `section_ini` or `quoted` for setting formats. `workbench.config_check` selects `test` or `test-reload`. The panel runs these actions from the installed package with `ARMILORE_WORKBENCH=1` and restores the previous files on failure. A package that lists extensions must support `modules`. Its workbench output starts with `extensions-v1`, followed by one tab-separated row per loaded module with the unique slug, display name and origin (`core`, `managed` or `external`).
+
+Native `database.sql` packages define database columns in `inventory.columns` and account columns in `inventory.account_columns`. Start with `database` and `user` respectively. The tab-separated output of `inventory` and `inventory_accounts` must follow the declared column order. Single-database restores require `database` and `target_mode`. The default, `existing`, requires an empty database. The `create` option rejects an existing name and keeps the new database if import fails.
+
+Declare `restore.archive` as a required text field. Start its filename `pattern` with `<package-id>-` or `<package-id>-db-` for single-database dumps. SQL dumps carry `-sha256` before the extension. Keep the matching `.sha256` file with every archive.
+
+- Each package includes `data.yml` (schema v1), `run.sh`, one logo (`logo.svg` or `logo.png`), an English `README.md` and a Simplified Chinese `README_zh.md`. Labels must provide `en` and `zh-CN`; other valid locales may be added when they are maintained. Container applications include Compose templates and bind-mount definitions.
 - **Offline verification**. The Rust tool `catalogcheck` validates package layout, script references, defaults, icons, compatibility, dependencies, conflicts and Compose services. `package.sh` checks shell syntax before bundling.
 - **Offline catalog**. Run [Validate Catalog](https://github.com/rowanchen-com/armilore-appstore/actions/workflows/ci.yml) manually on `main` to generate an offline archive for the selected commit. Successful runs keep the archive for 14 days. Extract it and run `sha256sum -c store.tar.gz.sha256`. Use `--appstore /path/to/store.tar.gz` with the panel installer. The archive is unsigned. This repository does not publish runtime binaries or create Releases.
 
@@ -70,19 +84,24 @@ apps/
     ├── data.yml                    # Schema v1 metadata, compatibility, lifecycle and actions
     ├── logo.svg                    # Square SVG or logo.png (32–1024 px for PNG, <= 256 KiB)
     ├── run.sh                      # Single executable entrypoint
-    ├── README.md                   # Chinese guide rendered in the panel drawer
-    ├── README_en.md                # English guide rendered in the panel drawer
-    ├── scripts/                    # Optional package-private scripts (e.g. standalone.sh)
+    ├── README.md                   # Default English guide
+    ├── README_zh.md                # Simplified Chinese guide
+    ├── README_<locale>.md          # Optional local guides (e.g. ja, ko, de, fr, ru, vi, zh-TW)
+    ├── scripts/                    # Optional package-private scripts (e.g. install.sh, pools.sh)
     ├── defaults/                   # Optional configuration shared across releases
     └── versions/                   # One directory per release
         └── <version>/
-            ├── data.yml            # Version metadata, files list & optional release_tag
+            ├── data.yml            # Version metadata and asset list
             └── <asset>             # Version override, sources.ini or docker-compose.yml
 ```
 
-Use literal paths for helper scripts so `catalogcheck` can trace them from `run.sh`. Packages with the `web_server` capability provide `test` and `reload` actions for each deployment.
+Use literal paths for helper scripts so `catalogcheck` can trace them from `run.sh`. Each application declares one deployment.
+
+Standalone services that use Nginx configuration declare `web.nginx` or `web.openresty` and provide `test` and `reload` actions. Set one service unit, `config_check: test-reload`, the main configuration path and the error log path in `workbench`. The installation prefix under `${ARMILORE_ROOT}/server/<app ID>/` contains `sbin/nginx`, `conf/nginx.conf`, `conf/sites-available` and `conf/sites-enabled`. Include the enabled sites in the main configuration. PHP sites also require `conf/fastcgi_params`.
 
 Use `install_default php.ini "$version" "$destination"` from the application directory to seed a configuration. The helper prefers `versions/<version>/php.ini` over `defaults/php.ini` and preserves an existing destination. Only add a version override when it differs from the default. List the override in that version’s `files` array. Keep source digests and Compose definitions version-specific.
+
+Set the recommended release once in `apps/<id>/data.yml` using `version`. It must match a directory under `versions/`. The installer and the `default` build both use this value. For containers, `ARMILORE_APP_VERSION` selects the template directory and `ARG_TAG` selects the image tag. The `detect` action reports local status and version, separated by a tab. The panel checks available upgrades against the catalog.
 
 ### Validation, Packaging & Tests
 

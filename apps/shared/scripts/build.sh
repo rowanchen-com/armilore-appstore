@@ -13,16 +13,26 @@ source_recipe() {
 # Only install a toolchain after the operator has selected a source build.
 build_deps() (
     local product="$1" family
-    family="$(armilore_pkg_family)"
+    source /etc/os-release
+    ID="${ID,,}"
+    family="$(armilore_package_manager "$ID" "$VERSION_ID")" || {
+        echo "Unsupported distribution: $ID $VERSION_ID" >&2
+        exit 1
+    }
     local -a apt=(build-essential ca-certificates curl git pkg-config xz-utils bzip2 perl)
-    local -a rpm=(gcc gcc-c++ make ca-certificates curl git pkgconf-pkg-config xz bzip2 perl)
+    local -a rpm=(gcc gcc-c++ make ca-certificates git pkgconf-pkg-config xz bzip2 perl tar gzip findutils diffutils)
+    command -v curl >/dev/null || rpm+=(curl)
     case "$product" in
         nginx)
             apt+=(cmake libzstd-dev)
             rpm+=(cmake libzstd-devel)
-            if [[ ${ARG_PROFILE:-} == extended ]]; then
-                apt+=(libxml2-dev libxslt1-dev libgd-dev)
-                rpm+=(libxml2-devel libxslt-devel gd-devel)
+            if [[ ,${ARG_PROFILE:-}, == *,dav_ext,* ]]; then
+                apt+=(libxml2-dev libxslt1-dev)
+                rpm+=(libxml2-devel libxslt-devel)
+            fi
+            if [[ ,${ARG_PROFILE:-}, == *,image_filter,* ]]; then
+                apt+=(libgd-dev)
+                rpm+=(gd-devel)
             fi ;;
         php)
             apt+=(autoconf bison re2c libssl-dev libcurl4-openssl-dev libxml2-dev libsqlite3-dev
@@ -30,35 +40,73 @@ build_deps() (
                 libzip-dev libpq-dev libsodium-dev libxslt1-dev libbz2-dev libgmp-dev libreadline-dev zlib1g-dev)
             rpm+=(autoconf bison re2c openssl-devel libcurl-devel libxml2-devel sqlite-devel oniguruma-devel
                 libpng-devel libjpeg-turbo-devel libwebp-devel freetype-devel libicu-devel libzip-devel
-                libpq-devel libsodium-devel libxslt-devel bzip2-devel gmp-devel readline-devel zlib-devel)
-            if [[ ${ARG_PROFILE:-} == extended ]]; then apt+=(libavif-dev libsystemd-dev); rpm+=(libavif-devel systemd-devel); fi ;;
+                libpq-devel libsodium-devel libxslt-devel bzip2-devel gmp-devel readline-devel 'pkgconfig(zlib)')
+            if [[ ,${ARG_PROFILE:-}, == *,avif,* ]]; then apt+=(libavif-dev); rpm+=(libavif-devel); fi
+            if [[ ,${ARG_PROFILE:-}, == *,systemd,* ]]; then apt+=(libsystemd-dev); rpm+=(systemd-devel); fi ;;
+        php-extensions)
+            apt+=(autoconf unzip)
+            rpm+=(autoconf automake libtool unzip)
+            local package
+            local -a packages
+            IFS=, read -ra packages <<< "$2"
+            for package in "${packages[@]}"; do
+                case "${package%%:*}" in
+                    amqp/amqp)
+                        apt+=(librabbitmq-dev)
+                        rpm+=(librabbitmq-devel) ;;
+                    imagick/imagick)
+                        apt+=(libmagickwand-dev)
+                        rpm+=(ImageMagick-devel) ;;
+                    php-memcached/php-memcached)
+                        apt+=(libmemcached-dev libsasl2-dev zlib1g-dev)
+                        rpm+=(libmemcached-awesome-devel cyrus-sasl-devel 'pkgconfig(zlib)') ;;
+                    pecl/yaml)
+                        apt+=(libyaml-dev)
+                        rpm+=(libyaml-devel) ;;
+                    mongodb/mongodb-extension|swoole/swoole)
+                        apt+=(libssl-dev zlib1g-dev)
+                        rpm+=(openssl-devel 'pkgconfig(zlib)') ;;
+                esac
+            done ;;
         mysql|percona|mariadb)
             apt+=(cmake ninja-build bison libncurses-dev libssl-dev libaio-dev libtirpc-dev libudev-dev
                 libldap-dev libsasl2-dev libkrb5-dev libreadline-dev libcurl4-openssl-dev libxml2-dev
                 libpcre2-dev libnuma-dev zlib1g-dev liblz4-dev libzstd-dev libevent-dev libbz2-dev liblzma-dev libsystemd-dev rpcsvc-proto)
             rpm+=(cmake ninja-build bison ncurses-devel openssl-devel libaio-devel libtirpc-devel
-                libudev-devel openldap-devel cyrus-sasl-devel krb5-devel readline-devel libcurl-devel
-                libxml2-devel pcre2-devel numactl-devel zlib-devel lz4-devel libzstd-devel libevent-devel
-                bzip2-devel xz-devel systemd-devel rpcgen rpcsvc-proto) ;;
+                openldap-devel cyrus-sasl-devel krb5-devel readline-devel libcurl-devel
+                libxml2-devel pcre2-devel numactl-devel 'pkgconfig(zlib)' lz4-devel libzstd-devel libevent-devel
+                bzip2-devel xz-devel systemd-devel rpcgen rpcsvc-proto-devel) ;;
         postgresql)
             apt+=(meson ninja-build bison flex gettext libreadline-dev libssl-dev zlib1g-dev liblz4-dev libzstd-dev
                 libicu-dev libcurl4-openssl-dev libsystemd-dev libxml2-dev libxslt1-dev liburing-dev)
-            rpm+=(meson ninja-build bison flex gettext readline-devel openssl-devel zlib-devel lz4-devel libzstd-devel
+            rpm+=(meson ninja-build bison flex gettext readline-devel openssl-devel 'pkgconfig(zlib)' lz4-devel libzstd-devel
                 libicu-devel libcurl-devel systemd-devel libxml2-devel libxslt-devel liburing-devel) ;;
         redis|valkey) apt+=(libsystemd-dev libssl-dev); rpm+=(systemd-devel openssl-devel) ;;
         memcached) apt+=(libevent-dev libssl-dev libsasl2-dev); rpm+=(libevent-devel openssl-devel cyrus-sasl-devel) ;;
         *) exit 2 ;;
     esac
     # Serialize the host package managers across independent app tasks.
+    mkdir -p "$ARMILORE_TMP_DIR"
     exec 8>"$ARMILORE_TMP_DIR/build-deps.lock"
     flock -w 600 8
     case "$family" in
         apt)
             export DEBIAN_FRONTEND=noninteractive
-            apt-get update -qq
+            apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update -qq
             apt-get install -y --no-remove --no-install-recommends "${apt[@]}" ;;
-        dnf) dnf install -y "${rpm[@]}" ;;
-        *) echo "Source builds require apt or dnf" >&2; exit 1 ;;
+        dnf)
+            local -a repos=()
+            local extra=epel-release
+            if [[ $ID == opencloudos ]]; then
+                extra=epol-release
+            else
+                repos+=(--enablerepo=crb)
+            fi
+            # PHP needs re2c and libsodium. Optional extensions also use the extra repository.
+            if [[ $product == php || $product == php-extensions ]]; then
+                rpm -q "$extra" >/dev/null || dnf install -y "$extra"
+            fi
+            dnf install -y "${repos[@]}" "${rpm[@]}" ;;
     esac
 )
 
@@ -105,20 +153,22 @@ host_compile() (
         /usr/bin/env "TMPDIR=$scratch/work" "HOME=$scratch/work" \
         "SOURCE_SHA256=$ARMILORE_SOURCE_SHA256" "TARGET_ARCH=$arch" "PRODUCT=$product" \
         "VERSION=$version" "JOBS=$jobs" \
-        "PG_MODULES=${ARG_EXTENSIONS:-}" "BUILD_PROFILE=${ARG_PROFILE:-standard}" "ARMILORE_MIRROR=${ARMILORE_MIRROR:-}" \
+        "PG_MODULES=${ARG_EXTENSIONS:-}" "BUILD_PROFILE=${ARG_PROFILE:-}" "ARMILORE_MIRROR=${ARMILORE_MIRROR:-}" \
         /bin/bash "$scratch/${recipe##*/}" </dev/null
     local built="$scratch/work/out/$prefix-linux-$arch.tar.gz"
     [[ -f $built && -s $built && ! -L $built && $(realpath -e "$built") == "$built" ]]
     cp -- "$built" "$dest"
 )
 
-resolve_profile() {
-    ARG_PROFILE="${ARG_PROFILE:-standard}"
-    if [[ $ARG_PROFILE == keep ]]; then
-        ARG_PROFILE=standard
-        if [[ -s $1/PROFILE ]]; then ARG_PROFILE="$(<"$1/PROFILE")"; fi
-    fi
-    [[ $ARG_PROFILE == standard || $ARG_PROFILE == extended ]] || return 2
+validate_modules() {
+    [[ -n ${ARG_PROFILE:-} ]] || return 0
+    local module
+    local -a selected
+    IFS=, read -ra selected <<< "$ARG_PROFILE"
+    for module in "${selected[@]}"; do
+        [[ -n $module && ,$1, == *",$module,"* ]] || { echo "Unknown build module: $module" >&2; return 2; }
+    done
+    echo "[build] Selected modules: $ARG_PROFILE"
 }
 
 runtime_archive() {
@@ -127,7 +177,7 @@ runtime_archive() {
     case "${ARG_BUILD:-source}" in
         source) host_compile "$product" "$version" "$dest" "$arch" ;;
         prebuilt)
-            [[ ${ARG_PROFILE:-standard} == standard ]] || { echo "Extended modules require a source build" >&2; return 2; }
+            [[ -z ${ARG_PROFILE:-} ]] || { echo "Extended modules require a source build" >&2; return 2; }
             armilore_fetch_verified "$tag" "$name" "$dest" ;;
         *) return 2 ;;
     esac

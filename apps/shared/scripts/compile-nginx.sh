@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds Armilore standalone enterprise Nginx inside a baseline glibc 2.31 (Debian 11) container:
-# OpenSSL 3 + HTTP/3 QUIC + HTTP/2 + PCRE2 JIT + Brotli + Zstd + headers-more + RPATH lib isolation.
+# Shared Nginx recipe for host compilation and release builds.
 set -euo pipefail
 
 OPENSSL_VERSION=3.5.10
@@ -34,10 +33,16 @@ test -s ngx_brotli/deps/brotli/out/libbrotlienc.a
 test -s ngx_brotli/deps/brotli/out/libbrotlicommon.a
 
 extra=()
-if [[ ${BUILD_PROFILE:-standard} == extended ]]; then
+if [[ ,${BUILD_PROFILE:-}, == *,cache_purge,* ]]; then
     fetch_source "https://codeload.github.com/FRiCKLE/ngx_cache_purge/tar.gz/refs/tags/2.3" cb7d5f22919c613f1f03341a1aeb960965269302e9eb23425ccaabd2f5dcbbec
+    extra+=("--add-module=$WORK/src/ngx_cache_purge-2.3")
+fi
+if [[ ,${BUILD_PROFILE:-}, == *,dav_ext,* ]]; then
     fetch_source "https://codeload.github.com/arut/nginx-dav-ext-module/tar.gz/refs/tags/v3.0.0" d2499d94d82d4e4eac8425d799e52883131ae86a956524040ff2fd230ef9f859
-    extra+=("--add-module=$WORK/src/ngx_cache_purge-2.3" "--add-module=$WORK/src/nginx-dav-ext-module-3.0.0" --with-http_image_filter_module)
+    extra+=("--add-module=$WORK/src/nginx-dav-ext-module-3.0.0")
+fi
+if [[ ,${BUILD_PROFILE:-}, == *,image_filter,* ]]; then
+    extra+=(--with-http_image_filter_module)
 fi
 echo "=== Configuring & Compiling Nginx ${VERSION} (${ARCH}) ==="
 cd "nginx-${VERSION}"
@@ -103,7 +108,12 @@ if [[ -n ${BUNDLE_LIBS:-} ]]; then bash "$BUNDLE_LIBS" "$STAGE"; fi
 printf '%s\n' "$VERSION" > "${STAGE}/VERSION"
 [[ "$("$STAGE/sbin/nginx" -v 2>&1)" == "nginx version: nginx/$VERSION" ]]
 test -s "$STAGE/conf/mime.types"
-"${STAGE}/sbin/nginx" -V
+test -s "$STAGE/conf/fastcgi_params"
+build_info="$("$STAGE/sbin/nginx" -V 2>&1)"
+printf '%s\n' "$build_info"
+for flag in "${extra[@]}"; do
+    [[ $build_info == *"$flag"* ]] || { echo "Missing Nginx module: $flag" >&2; exit 1; }
+done
 ldd "${STAGE}/sbin/nginx"
 
 ARCHIVE="${OUT_DIR}/nginx-linux-${ARCH}.tar.gz"

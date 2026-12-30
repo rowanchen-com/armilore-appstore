@@ -1,0 +1,106 @@
+groups:
+  - id: general
+    label: {"zh-CN":"常规与连接","en":"General and connections"}
+    fields:
+      - key: port
+        label: {"zh-CN":"监听端口 (port)","en":"Listen port (port)"}
+        placeholder: "3306"
+      - key: max_connections
+        label: {"zh-CN":"最大连接数 (max_connections)","en":"Max connections (max_connections)"}
+        placeholder: "200"
+      - key: max_connect_errors
+        label: {"zh-CN":"最大连接错误次数 (max_connect_errors)","en":"Connection error limit (max_connect_errors)"}
+      - key: open_files_limit
+        label: {"zh-CN":"打开文件数上限 (open_files_limit)","en":"Open file limit (open_files_limit)"}
+      - key: table_open_cache
+        label: {"zh-CN":"表缓存数 (table_open_cache)","en":"Table cache (table_open_cache)"}
+        placeholder: "4000"
+      - key: max_allowed_packet
+        label: {"zh-CN":"最大数据包 (max_allowed_packet)","en":"Packet limit (max_allowed_packet)"}
+        placeholder: "64M"
+      - key: thread_cache_size
+        label: {"zh-CN":"线程缓存 (thread_cache_size)","en":"Thread cache (thread_cache_size)"}
+        placeholder: "32"
+      - key: thread_stack
+        label: {"zh-CN":"线程栈大小 (thread_stack)","en":"Thread stack size (thread_stack)"}
+      - key: default_storage_engine
+        label: {"zh-CN":"默认引擎 (default_storage_engine)","en":"Default engine (default_storage_engine)"}
+        type: select
+        options:
+          - {"value":"InnoDB","label":{"en":"InnoDB","zh-CN":"InnoDB"}}
+          - {"value":"MyISAM","label":{"en":"MyISAM","zh-CN":"MyISAM"}}
+  - id: innodb
+    label: {"zh-CN":"InnoDB 引擎","en":"InnoDB engine"}
+    fields:
+      - key: innodb_buffer_pool_size
+        label: {"zh-CN":"缓冲池大小 (innodb_buffer_pool_size)","en":"Buffer pool (innodb_buffer_pool_size)"}
+        placeholder: "1G"
+      - key: innodb_log_buffer_size
+        label: {"zh-CN":"日志缓冲 (innodb_log_buffer_size)","en":"Log buffer (innodb_log_buffer_size)"}
+        placeholder: "32M"
+      - key: innodb_flush_log_at_trx_commit
+        label: {"zh-CN":"刷盘策略 (innodb_flush_log_at_trx_commit)","en":"Flush policy (innodb_flush_log_at_trx_commit)"}
+        type: select
+        options:
+          - {"value":"1","label":{"zh-CN":"1（每次提交）","en":"1 (every commit)"}}
+          - {"value":"2","label":{"zh-CN":"2（每秒同步）","en":"2 (sync each second)"}}
+          - {"value":"0","label":{"zh-CN":"0（延迟写入）","en":"0 (deferred writes)"}}
+      - key: innodb_read_io_threads
+        label: {"zh-CN":"读 IO 线程","en":"Read threads"}
+        placeholder: "4"
+      - key: innodb_write_io_threads
+        label: {"zh-CN":"写 IO 线程","en":"Write threads"}
+        placeholder: "4"
+      - key: innodb_max_dirty_pages_pct
+        label: {"zh-CN":"脏页比例上限 (%) (innodb_max_dirty_pages_pct)","en":"Dirty page limit (%) (innodb_max_dirty_pages_pct)"}
+      - key: innodb_lock_wait_timeout
+        label: {"zh-CN":"锁等待超时 秒","en":"Lock timeout (s)"}
+        placeholder: "50"
+  - id: buffers
+    label: {"zh-CN":"缓存与慢查询","en":"Cache and slow queries"}
+    fields:
+      - key: key_buffer_size
+        label: {"zh-CN":"索引缓冲 (key_buffer_size)","en":"Index buffer (key_buffer_size)"}
+        placeholder: "16M"
+      - key: sort_buffer_size
+        label: {"zh-CN":"排序缓冲 (sort_buffer_size)","en":"Sort buffer (sort_buffer_size)"}
+        placeholder: "1M"
+      - key: read_buffer_size
+        label: {"zh-CN":"顺序读缓冲区 (read_buffer_size)","en":"Sequential read buffer (read_buffer_size)"}
+      - key: read_rnd_buffer_size
+        label: {"zh-CN":"随机读缓冲区 (read_rnd_buffer_size)","en":"Random read buffer (read_rnd_buffer_size)"}
+      - key: join_buffer_size
+        label: {"zh-CN":"连接缓冲 (join_buffer_size)","en":"Join buffer (join_buffer_size)"}
+        placeholder: "1M"
+      - key: tmp_table_size
+        label: {"zh-CN":"临时表大小 (tmp_table_size)","en":"Temporary table size (tmp_table_size)"}
+        placeholder: "64M"
+      - key: max_heap_table_size
+        label: {"zh-CN":"MEMORY 表大小上限 (max_heap_table_size)","en":"MEMORY table size limit (max_heap_table_size)"}
+      - key: myisam_sort_buffer_size
+        label: {"zh-CN":"MyISAM 排序缓冲区 (myisam_sort_buffer_size)","en":"MyISAM sort buffer (myisam_sort_buffer_size)"}
+      - key: slow_query_log
+        label: {"zh-CN":"慢查询日志 (slow_query_log)","en":"Slow query log (slow_query_log)"}
+        type: select
+        options:
+          - {"value":"1","label":{"zh-CN":"开启 (1)","en":"Enabled (1)"}}
+          - {"value":"0","label":{"zh-CN":"关闭 (0)","en":"Disabled (0)"}}
+      - key: long_query_time
+        label: {"zh-CN":"慢查询阈值 秒 (long_query_time)","en":"Slow query threshold (s) (long_query_time)"}
+        placeholder: "3"
+preset:
+  values: {"thread_stack":"512K","slow_query_log":"1","long_query_time":"3"}
+  tiers:
+    - min_mb: 0
+      values: {"table_open_cache":"1024","key_buffer_size":"8M","sort_buffer_size":"512K","read_buffer_size":"256K","read_rnd_buffer_size":"512K","join_buffer_size":"512K","myisam_sort_buffer_size":"8M","tmp_table_size":"32M","max_heap_table_size":"32M","innodb_log_buffer_size":"16M"}
+    - min_mb: 2731
+      values: {"table_open_cache":"4000","key_buffer_size":"16M","sort_buffer_size":"1M","read_buffer_size":"512K","myisam_sort_buffer_size":"16M","tmp_table_size":"64M","max_heap_table_size":"64M","innodb_log_buffer_size":"32M"}
+    - min_mb: 10923
+      values: {"table_open_cache":"8000","key_buffer_size":"32M","sort_buffer_size":"2M","read_buffer_size":"1M","read_rnd_buffer_size":"1M","join_buffer_size":"2M","myisam_sort_buffer_size":"32M","tmp_table_size":"256M","max_heap_table_size":"256M","innodb_log_buffer_size":"64M"}
+  scale:
+    - {"key":"_budget","factor":0.75,"min":512}
+    - {"key":"innodb_buffer_pool_size","from":"_budget","factor":0.55,"step":128,"min":128,"suffix":"M"}
+    - {"key":"max_connections","from":"_budget","divide":12,"step":50,"ceil":true,"min":100,"max":1000}
+    - {"key":"thread_cache_size","from":"max_connections","divide":8,"min":8,"max":100}
+    - {"key":"innodb_read_io_threads","from":"cores","divide":2,"min":1}
+    - {"key":"innodb_write_io_threads","from":"cores","divide":2,"min":1}

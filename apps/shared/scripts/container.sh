@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ARMILORE_ROOT="${ARMILORE_ROOT:-/opt/armilore}"
-ARMILORE_DOCKER_APPS_DIR="${ARMILORE_ROOT}/docker/apps"
 
-# Generate optional docker-compose.override.yml for 1Panel-style container controls
-# (custom container name, restart policy, CPU quota, memory limit) without mutating
-# the upstream compose template.
+# Compose short port syntax requires brackets around IPv6 host addresses.
+compose_bind_host() {
+    local address="${ARG_BIND:-127.0.0.1}"
+    [[ $address =~ ^[0-9a-fA-F:.]+$ ]] || { echo "Invalid bind address" >&2; return 2; }
+    if [[ $address == *:* ]]; then printf '[%s]' "$address"; else printf '%s' "$address"; fi
+}
+
+# Keep local settings separate from the upstream Compose template.
 _write_compose_override() {
     local override_file="$1" service_name="$2"
     local cname="${ARMILORE_CONTAINER_NAME:-}"
@@ -29,9 +32,87 @@ _write_compose_override() {
     chmod 600 "$override_file"
 }
 
-# A template on disk is not proof of deployment. Only inspect a managed container.
-container_compose_app() (
-    local action="$1" id="$2" template="$3" mounts_csv="$4" service_name="${5:-$2}"
+# Only touch the panel-generated override, never the user's Compose template.
+# A local alias preserves .Config.Image's tag for detection and leaves the
+# registry tag used by other projects untouched.
+_pin_compose_image() {
+    local dest="$1" service="$2" image_id="$3" image_tag="$4"
+    [[ $image_id =~ ^sha256:[a-f0-9]{64}$ && $image_tag =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || return 1
+    local ref="armilore-restore/${image_id#sha256:}:$image_tag"
+    docker image tag "$image_id" "$ref" || return 1
+    if [[ -f $dest ]]; then
+        sed -i '\|^    image: armilore-restore/|d' "$dest" || return 1
+    else
+        printf 'services:\n  %s:\n' "$service" > "$dest" || return 1
+    fi
+    printf '    image: %s\n' "$ref" >> "$dest"
+}
+
+# Resolve an immutable registry reference while the original tag still points
+# to the running image. Never pull a mutable tag in the recovery path.
+_save_image() {
+    local dest="$1" image_id="$2" original="$3"
+    local repo="${original%:*}" ref
+    [[ $image_id =~ ^sha256:[a-f0-9]{64}$ ]] || return 1
+    printf '%s\n' "$image_id" > "$dest/image.id"
+    while IFS= read -r ref; do
+        if [[ ${ref%@*} == "$repo" && $ref =~ @sha256:[a-f0-9]{64}$ ]]; then
+            printf '%s\n' "$ref" > "$dest/image.digest"
+            break
+        fi
+    done < <(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image_id")
+}
+
+_remove_compose_history() {
+    local path="$1"
+    rm -f -- "$path/.env" "$path/docker-compose.yml" "$path/docker-compose.override.yml" "$path/image.id" "$path/image.digest"
+    rmdir -- "$path"
+}
+
+# Fail closed when the daemon is unavailable. An inspect error alone doesn't
+# establish that the previous service was removed.
+_check_rebuild_target() {
+    local name="$1" project="$2" expected="$3" other current
+    if [[ $expected == absent ]]; then
+        other="$(docker container ls -a --filter "label=com.docker.compose.project=$project" --format '{{.ID}}')" || return 1
+        [[ -z $other ]] || return 1
+        other="$(docker container ls -a --filter "name=$name" --format '{{.Names}}')" || return 1
+        if grep -Fxq -- "$name" <<< "$other"; then return 1; fi
+    else
+        [[ $expected =~ ^[0-9a-f]{64}$ ]] || return 1
+        current="$(docker inspect --type container --format '{{.Id}}|{{.State.Status}}|{{index .Config.Labels "com.docker.compose.project"}}' "$name")" || return 1
+        [[ $current == "$expected|${ARMILORE_REBUILD_STATE:?}|$project" ]] || return 1
+    fi
+}
+
+# A cold application archive belongs to one stopped container. A container
+# restarted or exchanged by an operator after the backup invalidates it.
+_check_upgrade_target() {
+    local name="$1" project="$2" expected="$3" current
+    [[ $expected =~ ^[a-f0-9]{64}$ ]] || return 1
+    local started="${ARMILORE_UPGRADE_STARTED:?Missing backup start time}"
+    current="$(docker inspect --type container --format '{{.Id}}|{{.State.Status}}|{{index .Config.Labels "com.docker.compose.project"}}|{{.State.StartedAt}}' "$name")" || return 1
+    [[ $current == "$expected|exited|$project|$started" || $current == "$expected|created|$project|$started" ]]
+}
+
+# Keep the waiting shell alive until the transaction shell has finished its
+# EXIT trap. A caught signal (unlike SIG_IGN) resets in the subshell.
+container_compose_app() {
+    case "$1" in
+        install|upgrade|rollback|reconfigure|rebuild) trap ':' TERM INT ;;
+    esac
+    _compose_action "$@"
+}
+
+_compose_action() (
+    local action="$1" id="$2" mounts_csv="$3" service_name="${4:-$2}"
+    local template=''
+    if [[ $action == install || ( $action == upgrade && ${ARMILORE_REFRESH_TEMPLATE:-0} == 1 ) ]]; then
+        # The panel selects a catalog directory separately from the image tag.
+        local release="${ARMILORE_APP_VERSION:?Missing catalog version}"
+        [[ $release =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo 'Invalid catalog version' >&2; exit 2; }
+        template="$PWD/versions/$release/docker-compose.yml"
+    fi
     local inst="${ARMILORE_INSTANCE_NAME:-$id}"
     [[ $inst =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] || { echo 'Invalid instance name' >&2; exit 2; }
     local project="armilore-$inst" dir="$ARMILORE_DOCKER_APPS_DIR/$inst"
@@ -45,15 +126,15 @@ container_compose_app() (
     local file="$dir/docker-compose.yml" override="$dir/docker-compose.override.yml"
     local next="$dir/.env.next" override_next="$dir/docker-compose.override.next.yml"
     local compose_backup="$dir/docker-compose.prev.yml"
-    local state image tag version update old_image='' old_image_id=''
+    local state image tag old_image='' old_image_id=''
     local last="$dir/.armilore-previous"
     local snapshot='' old_snapshot=''
     local item
-    for item in "$dir/.env" "$dir/.env.previous" "$dir/.env.pending" "$compose_backup" "$last"; do
+    for item in "$dir/.env" "$dir/.env.previous" "$compose_backup" "$last"; do
         [[ ! -L $item ]] || { echo 'Unexpected link in project state' >&2; exit 1; }
     done
     [[ ! -L "$dir" && ! -L "$file" && ! -L "$override" && ! -L "$next" && ! -L "$override_next" ]] || { echo 'Unexpected symlink in managed project' >&2; exit 1; }
-    for item in "$last/.env" "$last/docker-compose.yml" "$last/docker-compose.override.yml"; do
+    for item in "$last/.env" "$last/docker-compose.yml" "$last/docker-compose.override.yml" "$last/image.id" "$last/image.digest"; do
         [[ ! -L $item ]] || { echo 'Unexpected link in rollback configuration' >&2; exit 1; }
     done
     local compose=(docker compose -p "$project" --project-directory "$dir" -f "$file")
@@ -73,7 +154,7 @@ container_compose_app() (
             saved_cname="$(sed -n 's/^[[:space:]]*container_name:[[:space:]]*//p' "$override" | head -n1)"
             [[ -n $saved_cname ]] && cname="$saved_cname"
         fi
-        if ! state="$(docker inspect --format '{{.State.Running}}' "$cname" 2>/dev/null)"; then
+        if ! state="$(docker inspect --type container --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cname" 2>/dev/null)"; then
             docker info >/dev/null 2>&1 || { echo unknown; return; }
             echo absent
             return
@@ -81,48 +162,64 @@ container_compose_app() (
         local owner
         owner="$(docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$cname")"
         [[ $owner == "$project" ]] || { echo unknown; return; }
-        if [[ $state == true ]]; then state=running; else state=stopped; fi
+        case "$state" in
+            'running healthy'|'running '|running) state=running ;;
+            'running starting'|restarting*) state=starting ;;
+            paused*) state=paused ;;
+            exited*|created*) state=stopped ;;
+            *) state=error ;;
+        esac
         image="$(docker inspect --format '{{.Config.Image}}' "$cname")"
-        version="${image##*:}"
-        update=''
-        if [[ ${CHECK_UPDATES:-} == 1 ]]; then
-            tag="${APP_CATALOG_VERSION:-}"
-            if [[ $version =~ ^[0-9]+(\.[0-9]+)*$ && -n $tag ]]; then
-                if newer_version "$version" "$tag"; then update="$tag"; fi
-            else
-                printf '%s\t%s\t\tunknown\n' "$state" "$version"
-                return
-            fi
-        fi
-        printf '%s\t%s\t%s\n' "$state" "$version"
+        printf '%s\t%s\n' "$state" "${image##*:}"
         return
     fi
 
     docker compose version >/dev/null
     umask 077
     case "$action" in
-        install|upgrade|rollback|reconfigure)
+        install|upgrade|rollback|reconfigure|rebuild)
             mkdir -p "$dir"
             local pull_flag="${ARMILORE_PULL_IMAGE:-1}"
-            local custom_compose="${ARMILORE_CUSTOM_COMPOSE_FILE:-}"
-            local created=0 changing=0 backed_compose=0
-            local candidate=(docker compose -p "$project" --project-directory "$dir" -f "$file")
-            if [[ $action != install ]]; then
-                [[ -f $file && -f "$dir/.env" ]] || { echo 'Missing active deployment' >&2; exit 1; }
-                snapshot="$(mktemp -d "$dir/.armilore-state-XXXXXXXX")"
-                cp -p "$file" "$dir/.env" "$snapshot/"
-                if [[ -f $override ]]; then cp -p "$override" "$snapshot/"; fi
-                old_image="$(docker inspect --type container --format '{{.Config.Image}}' "$current_name" 2>/dev/null || true)"
-                old_image_id="$(docker inspect --type container --format '{{.Image}}' "$current_name" 2>/dev/null || true)"
+            local missing=0 reviewed='' offline_id='' stopped=0
+            if [[ $action == upgrade && -n ${ARMILORE_UPGRADE_CONTAINER:-} ]]; then
+                offline_id="$ARMILORE_UPGRADE_CONTAINER"
+                _check_upgrade_target "$current_name" "$project" "$offline_id" || { echo 'Backup target changed' >&2; exit 1; }
             fi
-
+            if [[ $action == rollback && ${ARMILORE_ROLLBACK_STOPPED:-0} == 1 ]]; then stopped=1; fi
+            if [[ $action == rebuild ]]; then
+                reviewed="${ARMILORE_REBUILD_CONTAINER:?Review the deployment before rebuilding}"
+                pull_flag="${ARMILORE_PULL_IMAGE:-0}"
+                _check_rebuild_target "$current_name" "$project" "$reviewed" || { echo 'Deployment changed. Review the rebuild again.' >&2; exit 1; }
+                if [[ $reviewed == absent ]]; then missing=1; fi
+            fi
+            local custom_compose="${ARMILORE_CUSTOM_COMPOSE_FILE:-}"
+            if [[ -n $custom_compose && ! -s $custom_compose ]]; then
+                echo 'Missing or empty Compose file' >&2
+                exit 1
+            fi
+            local created=0 changing=0 backed_compose=0 preserve=0
+            local candidate=(docker compose -p "$project" --project-directory "$dir" -f "$file")
+            local old_tag='' original_id='' owner='' previous_id='' wanted='' old_state=''
             cleanup() {
                 local code=$?
                 trap - EXIT
+                trap '' TERM INT
                 set +e
                 if (( code != 0 && changing )); then
-                    if [[ $action == install ]]; then
-                        if "${candidate[@]}" down; then echo '[rollback] restored'; else echo '[rollback] failed' >&2; fi
+                    echo '[rollback] started'
+                    if [[ $action == install || $missing == 1 ]]; then
+                        # A failure may happen after one of the final renames.
+                        local teardown=(docker compose -p "$project" --project-directory "$dir" -f "$file")
+                        if [[ -f $override_next ]]; then teardown+=(-f "$override_next")
+                        elif [[ -f $override ]]; then teardown+=(-f "$override"); fi
+                        if [[ -f $next ]]; then teardown+=(--env-file "$next"); fi
+                        if "${teardown[@]}" down; then
+                            echo '[rollback] restored'
+                        else
+                            preserve=1
+                            echo '[rollback] failed'
+                            echo "[rollback] teardown failed; project files retained at $dir" >&2
+                        fi
                     else
                         local restored=1
                         export ARMILORE_CONTAINER_NAME="$current_name"
@@ -133,10 +230,34 @@ container_compose_app() (
                         else
                             rm -f "$override" || restored=0
                         fi
-                        if (( restored )) && "${compose[@]}" up -d --wait --pull never; then
-                            echo '[rollback] restored'
+                        original_id="$(docker image inspect --format '{{.Id}}' "$old_image" 2>/dev/null)"
+                        if [[ $old_image_id != "$original_id" ]]; then
+                            _pin_compose_image "$override" "$service_name" "$old_image_id" "$old_tag" || restored=0
+                        fi
+                        local restore=(docker compose -p "$project" --project-directory "$dir" -f "$file")
+                        if [[ -f $override ]]; then restore+=(-f "$override"); fi
+                        local expected_running=true
+                        restore+=(up --force-recreate --pull never)
+                        # Once compose up begins, the new service may have
+                        # migrated the data. Never start the old image on it.
+                        if [[ $old_state == running && -z $offline_id ]]; then
+                            restore+=(-d --wait)
                         else
-                            echo "[rollback] failed; prior configuration retained at $snapshot" >&2
+                            restore+=(--no-start)
+                            expected_running=false
+                        fi
+                        if (( restored )) && "${restore[@]}" &&
+                            [[ $(docker inspect --type container --format '{{.Image}}' "$current_name") == "$old_image_id" &&
+                               $(docker inspect --type container --format '{{.State.Running}}' "$current_name") == "$expected_running" &&
+                               $(docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$current_name") == "$project" ]]; then
+                            if [[ -n $offline_id ]]; then
+                                echo '[rollback] stopped'
+                            else
+                                echo '[rollback] restored'
+                            fi
+                        else
+                            echo '[rollback] failed'
+                            echo "[rollback] prior configuration retained at $snapshot" >&2
                             snapshot=''
                         fi
                     fi
@@ -144,19 +265,41 @@ container_compose_app() (
                 if (( code != 0 )) && [[ -n $old_snapshot && -d $old_snapshot && ! -e $last ]]; then
                     mv "$old_snapshot" "$last" || echo "[rollback] retained history at $old_snapshot" >&2
                 fi
-                rm -f "$next" "$override_next" "$dir/.env.pending"
+                if (( preserve )); then exit "$code"; fi
+                rm -f "$next" "$override_next"
                 if (( code != 0 && created )); then rm -f "$file" "$override"; fi
                 if (( code != 0 && ! changing && backed_compose )) && [[ -f $compose_backup ]]; then
                     mv -f "$compose_backup" "$file"
                 fi
                 if [[ -n $snapshot && -d $snapshot ]]; then
-                    rm -f -- "$snapshot/.env" "$snapshot/docker-compose.yml" "$snapshot/docker-compose.override.yml"
-                    rmdir -- "$snapshot"
+                    _remove_compose_history "$snapshot"
                 fi
                 exit "$code"
             }
             trap cleanup EXIT
             trap 'exit 143' TERM INT
+            rm -f "$override_next" "$next"
+            if [[ $action != install ]]; then
+                [[ -f $file && -f "$dir/.env" ]] || { echo 'Missing active deployment' >&2; exit 1; }
+                if (( ! missing )); then
+                    owner="$(docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$current_name")"
+                    [[ $owner == "$project" ]] || { echo 'Container belongs to a different project' >&2; exit 1; }
+                    old_state="$(docker inspect --type container --format '{{.State.Status}}' "$current_name")"
+                    case "$old_state" in
+                        running|created|exited) ;;
+                        paused) echo 'Resume the container before changing the deployment' >&2; exit 1 ;;
+                        *) echo "Cannot replace a container in state $old_state" >&2; exit 1 ;;
+                    esac
+                    old_image="$(docker inspect --type container --format '{{.Config.Image}}' "$current_name")"
+                    old_image_id="$(docker inspect --type container --format '{{.Image}}' "$current_name")"
+                    old_tag="$(sed -n 's/^APP_IMAGE_TAG=//p' "$dir/.env")"
+                    [[ -n $old_tag && ${old_image##*:} == "$old_tag" ]] || { echo 'Running image and deployment differ' >&2; exit 1; }
+                fi
+                snapshot="$(mktemp -d "$dir/.armilore-state-XXXXXXXX")"
+                cp -p "$file" "$dir/.env" "$snapshot/"
+                if [[ -f $override ]]; then cp -p "$override" "$snapshot/"; fi
+                if (( ! missing )); then _save_image "$snapshot" "$old_image_id" "$old_image"; fi
+            fi
 
             if [[ $action == install ]]; then
                 docker info >/dev/null
@@ -172,7 +315,7 @@ container_compose_app() (
                 for m in "${mount_dirs[@]}"; do
                     if [[ -n $m ]]; then mkdir -p "$dir/$m"; fi
                 done
-                if [[ -n $custom_compose && -f $custom_compose ]]; then
+                if [[ -n $custom_compose ]]; then
                     created=1
                     cp "$custom_compose" "$file"
                 elif [[ ! -e $file ]]; then
@@ -181,9 +324,18 @@ container_compose_app() (
                 fi
                 write_env "$next"
                 _write_compose_override "$override_next" "$service_name"
+            elif [[ $action == rebuild ]]; then
+                cp -p "$snapshot/.env" "$next"
+                if [[ -f $snapshot/docker-compose.override.yml ]]; then
+                    cp -p "$snapshot/docker-compose.override.yml" "$override_next"
+                fi
+                if [[ $pull_flag == 1 && -f $override_next ]] && grep -q '^    image: armilore-restore/' "$override_next"; then
+                    echo 'Use Upgrade to replace the pinned recovery image' >&2
+                    exit 1
+                fi
             elif [[ $action == reconfigure ]]; then
                 test -f "$file" && test -f "$dir/.env" || exit 1
-                if [[ -n $custom_compose && -f $custom_compose ]]; then
+                if [[ -n $custom_compose ]]; then
                     cp "$file" "$compose_backup"
                     backed_compose=1
                     cp "$custom_compose" "$file"
@@ -193,16 +345,15 @@ container_compose_app() (
             else
                 test -f "$file" && test -f "$dir/.env" || exit 1
                 if [[ $action == rollback ]]; then
-                    test -f "$dir/.env.previous" || { echo "No previous deployment" >&2; exit 1; }
-                    cp "$dir/.env.previous" "$next"
-                    if [[ -f "$last/docker-compose.yml" && -f "$last/.env" ]]; then
-                        cp "$file" "$compose_backup"
-                        backed_compose=1
-                        cp "$last/docker-compose.yml" "$file"
-                        cp "$last/.env" "$next"
-                    fi
+                    [[ -s "$last/.env" && -s "$last/docker-compose.yml" && -s "$last/image.id" ]] || { echo "No complete previous deployment" >&2; exit 1; }
+                    previous_id="$(<"$last/image.id")"
+                    [[ $previous_id =~ ^sha256:[a-f0-9]{64}$ && $previous_id == "${ARMILORE_ROLLBACK_IMAGE:?}" ]] || { echo "Previous image changed" >&2; exit 1; }
+                    cp "$file" "$compose_backup"
+                    backed_compose=1
+                    cp "$last/docker-compose.yml" "$file"
+                    cp "$last/.env" "$next"
                 else
-                    if [[ ${ARMILORE_REFRESH_TEMPLATE:-0} == 1 ]]; then
+                    if [[ -n $template ]]; then
                         test -s "$template"
                         cp "$file" "$compose_backup"
                         backed_compose=1
@@ -213,17 +364,59 @@ container_compose_app() (
                     [[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}$ ]] || exit 2
                     sed -i "s|^APP_IMAGE_TAG=.*|APP_IMAGE_TAG=$tag|" "$next"
                 fi
-                if [[ $action == rollback && -f "$last/docker-compose.yml" && -f "$last/.env" ]]; then
+                if [[ $action == rollback ]]; then
                     if [[ -f "$last/docker-compose.override.yml" ]]; then
                         cp -p "$last/docker-compose.override.yml" "$override_next"
                     else
                         rm -f "$override_next"
                     fi
                 elif [[ -f $override ]]; then
-                    cp "$override" "$override_next"
+                    sed '\|^    image: armilore-restore/|d' "$override" > "$override_next"
                 fi
             fi
 
+            wanted="$(sed -n 's/^APP_IMAGE_TAG=//p' "$next")"
+            [[ $wanted =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || { echo "Missing or invalid image tag" >&2; exit 1; }
+            if [[ $action == rebuild && $wanted != "${ARMILORE_REBUILD_TAG:?}" ]]; then
+                echo 'The deployment tag changed. Review the rebuild again.' >&2
+                exit 1
+            fi
+            local keep_id=''
+            if [[ $action == rollback ]]; then
+                [[ $wanted == "${ARMILORE_ROLLBACK_TAG:?}" ]] || { echo "Previous tag changed" >&2; exit 1; }
+                if ! docker image inspect "$previous_id" >/dev/null 2>&1; then
+                    [[ -s "$last/image.digest" ]] || { echo "Previous image unavailable" >&2; exit 1; }
+                    local digest
+                    digest="$(<"$last/image.digest")"
+                    [[ $digest =~ ^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$ ]] || exit 1
+                    docker image pull "$digest"
+                    [[ $(docker image inspect --format '{{.Id}}' "$digest") == "$previous_id" ]] || { echo "Previous image ID mismatch" >&2; exit 1; }
+                fi
+                local original
+                original="$("${candidate[@]}" --env-file "$next" config --images)"
+                if [[ $original == *$'\n'* ]]; then
+                    echo 'Expected one managed image for rollback' >&2
+                    exit 1
+                fi
+                if [[ $(docker image inspect --format '{{.Id}}' "$original" 2>/dev/null || true) == "$previous_id" ]]; then
+                    if [[ -f $override_next ]]; then sed -i '\|^    image: armilore-restore/|d' "$override_next"; fi
+                else
+                    _pin_compose_image "$override_next" "$service_name" "$previous_id" "$wanted"
+                fi
+            elif [[ $action == rebuild && $pull_flag == 0 && $missing == 0 ]] ||
+                 [[ $action == reconfigure && $old_tag == "$wanted" ]]; then
+                # The local tag can move even if this operation never pulls.
+                keep_id="$old_image_id"
+                local source_image
+                source_image="$("${candidate[@]}" --env-file "$next" config --images)"
+                [[ -n $source_image && $source_image != *$'\n'* ]] || { echo 'Expected one managed image' >&2; exit 1; }
+                if [[ $action == reconfigure && -n $custom_compose && $source_image != "$old_image" && $old_image != armilore-restore/* ]]; then
+                    # Changing the repository in the editor is an explicit image change.
+                    keep_id=''
+                elif [[ $(docker image inspect --format '{{.Id}}' "$source_image" 2>/dev/null || true) != "$keep_id" ]]; then
+                    _pin_compose_image "$override_next" "$service_name" "$keep_id" "$wanted"
+                fi
+            fi
             if [[ -f $override_next ]]; then
                 candidate+=(-f "$override_next")
             fi
@@ -232,26 +425,49 @@ container_compose_app() (
             chmod 600 "$next"
             echo '[progress] 25'
             "${candidate[@]}" config -q
-            if [[ $action == rollback ]]; then
-                local rollback_image
-                rollback_image="$("${candidate[@]}" config --images | head -n1)"
-                if ! docker image inspect "$rollback_image" >/dev/null 2>&1; then
-                    "${candidate[@]}" pull
-                fi
-            elif [[ $action != reconfigure && $pull_flag != 0 ]]; then
+            if [[ $action != reconfigure && $action != rollback && $pull_flag != 0 ]]; then
                 "${candidate[@]}" pull
+            fi
+            if [[ $action == rebuild ]]; then
+                _check_rebuild_target "$current_name" "$project" "$reviewed" || { echo 'Deployment changed during preparation' >&2; exit 1; }
+                for item in .env docker-compose.yml docker-compose.override.yml; do
+                    if [[ -e $dir/$item || -e $snapshot/$item ]]; then
+                        cmp -s -- "$dir/$item" "$snapshot/$item" || { echo "Deployment file changed during preparation: $item" >&2; exit 1; }
+                    fi
+                done
+            fi
+            if [[ -n $offline_id ]]; then
+                _check_upgrade_target "$current_name" "$project" "$offline_id" || { echo 'Backup target changed during upgrade' >&2; exit 1; }
+                for item in .env docker-compose.override.yml; do
+                    cmp -s -- "$dir/$item" "$snapshot/$item" || { echo "Backup configuration changed: $item" >&2; exit 1; }
+                done
+                local expected_file="${template:-$snapshot/docker-compose.yml}"
+                cmp -s -- "$file" "$expected_file" || { echo 'Backup template changed' >&2; exit 1; }
             fi
             echo '[progress] 70'
             changing=1
-            if [[ $action == reconfigure ]]; then
+            local expected_running=true
+            if (( stopped )); then
+                expected_running=false
+                "${candidate[@]}" up --no-start --force-recreate --pull never
+            elif [[ $action == reconfigure || $action == rollback || $action == rebuild ]]; then
                 "${candidate[@]}" up -d --wait --force-recreate --pull never
             else
                 "${candidate[@]}" up -d --wait --pull never
             fi
-            local wanted observed
-            wanted="$(sed -n 's/^APP_IMAGE_TAG=//p' "$next")"
+            local observed observed_id
+            observed_id="$(docker inspect --type container --format '{{.Image}}' "$cname")"
+            if [[ $action == rollback && $observed_id != "$previous_id" ]] ||
+               [[ -n $keep_id && $observed_id != "$keep_id" ]]; then
+                echo '[verify] unexpected image ID' >&2
+                exit 1
+            fi
+            if [[ $action == rebuild && $(docker inspect --type container --format '{{.Id}}' "$cname") == "$reviewed" ]]; then
+                echo '[verify] container was not recreated' >&2
+                exit 1
+            fi
             observed="$(docker inspect --format '{{.Config.Image}}' "$cname")"
-            if [[ -z $wanted || ${observed##*:} != "$wanted" || $(docker inspect --format '{{.State.Running}}' "$cname") != true ]]; then
+            if [[ -z $wanted || ${observed##*:} != "$wanted" || $(docker inspect --format '{{.State.Running}}' "$cname") != "$expected_running" ]]; then
                 echo '[verify] failed' >&2
                 exit 1
             fi
@@ -259,20 +475,31 @@ container_compose_app() (
                 echo '[verify] unexpected project owner' >&2
                 exit 1
             fi
-            echo '[verify] running'
-            if [[ $action != install ]]; then
-                cp "$dir/.env" "$dir/.env.pending"
-                mv "$dir/.env.pending" "$dir/.env.previous"
+            if (( stopped )); then
+                state="$(docker inspect --type container --format '{{.State.Status}}' "$cname")"
+                [[ $state == created || $state == exited ]] || { echo '[verify] container did not stay stopped' >&2; exit 1; }
+                echo '[verify] stopped'
             else
-                rm -f "$dir/.env.previous"
+                echo '[verify] running'
             fi
-            mv "$next" "$dir/.env"
-            if [[ -f $override_next ]]; then
+            # Do not interrupt the sequence of local renames once verification
+            # has succeeded. Normal write failures still enter the EXIT trap.
+            trap '' TERM INT
+            if [[ $action == rebuild ]]; then
+                # Neither the active .env nor the base YAML changes on rebuild.
+                # Only an image pin can require a new override.
+                if [[ -f $override_next ]] && ! cmp -s -- "$override_next" "$snapshot/docker-compose.override.yml"; then
+                    mv "$override_next" "$override"
+                fi
+            elif [[ -f $override_next ]]; then
                 mv "$override_next" "$override"
             elif [[ $action == install || $action == reconfigure || $action == rollback ]]; then
                 rm -f "$override"
             fi
-            if [[ -n $snapshot ]]; then
+            if [[ $action != rebuild ]]; then mv "$next" "$dir/.env"; fi
+            # A local rebuild or a pull that returned the same image must not
+            # overwrite the previous deployment with an identical copy.
+            if [[ -n $snapshot && $missing == 0 && ( $action != rebuild || $observed_id != "$old_image_id" ) ]]; then
                 if [[ -d $last ]]; then
                     old_snapshot="$(mktemp -d "$dir/.armilore-replaced-XXXXXXXX")"
                     rmdir "$old_snapshot"
@@ -283,28 +510,25 @@ container_compose_app() (
             fi
             changing=0
             if [[ -n $old_snapshot && -d $old_snapshot ]]; then
-                rm -f -- "$old_snapshot/.env" "$old_snapshot/docker-compose.yml" "$old_snapshot/docker-compose.override.yml" || true
-                rmdir -- "$old_snapshot" || echo '[warning] old configuration retained'
+                _remove_compose_history "$old_snapshot" || echo '[warning] old configuration retained'
             fi
-            rm -f "$compose_backup"
+            rm -f "$compose_backup" "$dir/.env.previous" || echo "[warning] old metadata retained" >&2
             if [[ $action == upgrade && ${ARMILORE_DELETE_IMAGE:-0} == 1 && -n $old_image_id && -n $old_image && $old_image != "$observed" ]]; then
                 local old_tag_id
                 old_tag_id="$(docker image inspect --format '{{.Id}}' "$old_image" 2>/dev/null || true)"
-                if [[ $old_tag_id == "$old_image_id" ]]; then
+                if [[ $old_tag_id == "$old_image_id" && -s "$last/image.digest" ]]; then
                     docker image rm "$old_image" || echo '[warning] previous image retained (in use)' >&2
+                else
+                    echo "[warning] previous image retained for verified recovery" >&2
                 fi
             fi
             echo '[progress] 100' ;;
-        rebuild)
-            test -f "$file" && test -f "$dir/.env" || exit 1
-            echo '[progress] 25'
-            if [[ ${ARMILORE_PULL_IMAGE:-0} == 1 ]]; then
-                "${compose[@]}" pull
-            fi
-            echo '[progress] 65'
-            "${compose[@]}" up -d --wait --force-recreate --pull never
-            echo '[progress] 100' ;;
-        start) "${compose[@]}" up -d --wait ;;
+        start)
+            if [[ -f $override ]] && grep -q '^    image: armilore-restore/' "$override"; then
+                "${compose[@]}" up -d --wait --pull never
+            else
+                "${compose[@]}" up -d --wait
+            fi ;;
         stop) "${compose[@]}" stop ;;
         restart) "${compose[@]}" restart ;;
         logs) "${compose[@]}" logs --tail 250 ;;

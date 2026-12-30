@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Builds relocatable standalone PHP inside a baseline glibc 2.31 (Debian 11)
-# container with full phpize/php-config/include headers for PHP Foundation PIE extension installation
-# and RPATH=$ORIGIN/../lib shared library isolation.
+# Shared PHP recipe for host compilation and release builds.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
@@ -58,9 +56,9 @@ CONFIGURE_FLAGS=(
     --without-pear
 )
 
-if [[ ${BUILD_PROFILE:-standard} == extended ]]; then
-    CONFIGURE_FLAGS+=(--with-fpm-systemd --with-avif --enable-litespeed)
-fi
+if [[ ,${BUILD_PROFILE:-}, == *,avif,* ]]; then CONFIGURE_FLAGS+=(--with-avif); fi
+if [[ ,${BUILD_PROFILE:-}, == *,litespeed,* ]]; then CONFIGURE_FLAGS+=(--enable-litespeed); fi
+if [[ ,${BUILD_PROFILE:-}, == *,systemd,* ]]; then CONFIGURE_FLAGS+=(--with-fpm-systemd); fi
 
 if ./configure --help | grep -- '--enable-opcache' >/dev/null; then
     CONFIGURE_FLAGS+=(--enable-opcache)
@@ -77,6 +75,12 @@ STAGE="${WORK}/destdir${PREFIX}"
 mkdir -p "${STAGE}/etc/conf.d" "${STAGE}/etc/php-fpm.d" "${STAGE}/logs" "${STAGE}/run"
 cp -f php.ini-production "${STAGE}/etc/php.ini-production"
 cp -f php.ini-development "${STAGE}/etc/php.ini-development"
+
+if [[ ,${BUILD_PROFILE:-}, == *,avif,* ]]; then
+    "$STAGE/bin/php" -n -r 'exit(function_exists("imageavif") ? 0 : 1);'
+fi
+if [[ ,${BUILD_PROFILE:-}, == *,litespeed,* ]]; then test -x "$STAGE/bin/lsphp"; fi
+if [[ ,${BUILD_PROFILE:-}, == *,systemd,* ]]; then grep -q '^#define HAVE_SYSTEMD 1' main/php_config.h; fi
 
 # Preserve the extension ABI directory even if all bundled modules are static.
 test -x "$STAGE/bin/phpize"

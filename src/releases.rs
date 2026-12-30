@@ -8,8 +8,6 @@ use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
 static NUMERIC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})(\.(0|[1-9][0-9]{0,7})){0,2}$").unwrap()
 });
-static TAG: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$").unwrap());
 
 pub fn numeric(value: &str) -> bool {
     NUMERIC.is_match(value)
@@ -35,7 +33,7 @@ fn order(v: &str) -> [u32; 4] {
 #[derive(Serialize)]
 pub struct Build<'a> {
     version: &'a str,
-    tag: &'a str,
+    tag: String,
     #[serde(skip_serializing_if = "str::is_empty")]
     source_sha256: &'a str,
 }
@@ -43,66 +41,59 @@ pub struct Build<'a> {
 #[derive(Default)]
 pub struct Releases {
     items: Vec<Release>,
-    pub default: String,
 }
 
 impl Releases {
-    pub fn read(root: &Path, id: &str, mode: &str) -> Result<Self> {
+    pub fn read(root: &Path, target: &crate::schema::Manifest) -> Result<Self> {
+        let id = &target.id;
+        let mode = target.deployment.as_str();
         let versions = root.join("versions");
         let mut result = Self::default();
-        let mut tags = BTreeSet::new();
-        if versions.try_exists()? {
-            for entry in fs::read_dir(versions)? {
-                let entry = entry?;
-                let name = entry
-                    .file_name()
-                    .into_string()
-                    .map_err(|_| anyhow::anyhow!("invalid version path"))?;
+        for entry in fs::read_dir(versions).context("missing versions directory")? {
+            let entry = entry?;
+            let name = entry
+                .file_name()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("invalid version path"))?;
+            ensure!(
+                entry.file_type()?.is_dir() && valid_name(&name),
+                "invalid version {name}"
+            );
+            let release: Release = tree::yaml(&entry.path().join("data.yml"))?;
+            ensure!(release.version == name, "{name}: version mismatch");
+            if mode == "container" && !target.lifecycle.upgrade_scope.is_empty() {
                 ensure!(
-                    entry.file_type()?.is_dir() && valid_name(&name),
-                    "invalid version {name}"
+                    numeric(&name)
+                        && release
+                            .image
+                            .rsplit_once(':')
+                            .is_some_and(|(_, tag)| tag == name),
+                    "{id}/{name}: scoped image must match a numeric release version"
                 );
-                let mut release: Release = tree::yaml(&entry.path().join("data.yml"))?;
-                ensure!(release.version == name, "{name}: version mismatch");
-                let hash = &release.source_sha256;
-                ensure!(
-                    hash.is_empty()
-                        || (hash.len() == 64
-                            && hash
-                                .bytes()
-                                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())),
-                    "{name}: invalid source_sha256"
-                );
-                if !release.release_tag.is_empty() {
-                    ensure!(
-                        TAG.is_match(&release.release_tag),
-                        "{name}: invalid release_tag"
-                    );
-                }
-                if mode == "standalone" {
-                    let prefix = format!("pkg-{id}");
-                    let tag = &mut release.release_tag;
-                    if tag.is_empty() {
-                        *tag = format!("{prefix}-{name}");
-                    }
-                    ensure!(
-                        TAG.is_match(tag)
-                            && (tag.as_str() == prefix || tag.starts_with(&format!("{prefix}-")))
-                            && !tag.contains("..")
-                            && !tag.ends_with('.')
-                            && !tag.ends_with(".lock")
-                            && tags.insert(tag.clone()),
-                        "{name}: invalid or duplicate tag {tag}"
-                    );
-                }
-                if release.default {
-                    ensure!(result.default.is_empty(), "multiple default releases");
-                    result.default = name.clone();
-                }
-                validate_assets(&entry.path(), &release, mode)
-                    .with_context(|| format!("version {name}"))?;
-                result.items.push(release);
             }
+            let hash = &release.source_sha256;
+            ensure!(
+                hash.is_empty()
+                    || (hash.len() == 64
+                        && hash
+                            .bytes()
+                            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())),
+                "{name}: invalid source_sha256"
+            );
+            if mode == "standalone" {
+                ensure!(
+                    release.image.is_empty(),
+                    "{id}/{name}: image settings require a container"
+                );
+            } else {
+                ensure!(
+                    hash.is_empty(),
+                    "{id}/{name}: a container cannot declare a source archive"
+                );
+            }
+            validate_assets(&entry.path(), &release, mode)
+                .with_context(|| format!("version {name}"))?;
+            result.items.push(release);
         }
         result.items.sort_by_key(|r| order(&r.version));
         for pair in result.items.windows(2) {
@@ -113,25 +104,21 @@ impl Releases {
                 pair[1].version
             );
         }
-        if result.default.is_empty()
-            && let Some(last) = result.items.last()
-        {
-            result.default = last.version.clone();
-        }
         ensure!(
-            mode != "container" || !result.default.is_empty(),
-            "missing container version"
+            result
+                .items
+                .iter()
+                .any(|release| release.version == target.version),
+            "{id}: missing default release {}",
+            target.version
         );
         Ok(result)
     }
 
-    pub fn matrix(&self, select: &str, require_source: bool) -> Result<Vec<Build<'_>>> {
+    pub fn matrix(&self, id: &str, select: &str, require_source: bool) -> Result<Vec<Build<'_>>> {
         let mut builds = Vec::new();
         for item in &self.items {
-            if select != "all"
-                && select != item.version
-                && !(select == "default" && self.default == item.version)
-            {
+            if select != "all" && select != item.version {
                 continue;
             }
             if require_source {
@@ -145,7 +132,7 @@ impl Releases {
             }
             builds.push(Build {
                 version: &item.version,
-                tag: &item.release_tag,
+                tag: format!("pkg-{id}-{}", item.version),
                 source_sha256: &item.source_sha256,
             });
         }
@@ -185,7 +172,20 @@ fn validate_assets(dir: &Path, release: &Release, mode: &str) -> Result<()> {
         "unexpected version file"
     );
     if mode == "container" {
-        ensure!(!release.image.is_empty(), "missing image");
+        let (image, tag) = release
+            .image
+            .rsplit_once(':')
+            .context("missing image tag")?;
+        ensure!(
+            !image.is_empty()
+                && !tag.is_empty()
+                && tag.len() <= 128
+                && !tag.starts_with(['-', '.'])
+                && tag
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
+            "invalid release image tag"
+        );
         let compose: yaml_serde::Value = tree::yaml(&dir.join("docker-compose.yml"))?;
         ensure!(
             compose["services"]

@@ -134,6 +134,7 @@ service_deploy() (
     echo '[progress] 80'
     deployment_start "$mode"
     if (( !deployment_keep_stopped )); then service_ready; fi
+    if (( !existing )) && declare -F runtime_first_start >/dev/null; then runtime_first_start; fi
     deployment_commit "$ver"
     rm -f -- "$service_dir/RETAINED"
 )
@@ -142,11 +143,6 @@ service_action() {
     local action="$1"
     case "$action" in
         detect) service_status ;;
-        restore)
-            case "$product" in
-                postgresql|memcached) exit 2 ;;
-                *) service_restore ;;
-            esac ;;
         install|upgrade) service_deploy "$action" ;;
         restart|start)
             systemctl "$action" "$unit"
@@ -179,21 +175,29 @@ source_stage() {
 # Take an offline, consistent archive of the complete persistent tree, including AOF segments.
 # Only root-owned, complete archives from this product are eligible for restoration.
 service_backup() (
-    local active=0
-    if systemctl is-active --quiet "$unit"; then active=1; fi
-    trap 'if (( active )); then systemctl start "$unit" && service_ready || exit 1; fi' EXIT
-    if (( active )); then systemctl stop "$unit"; fi
+    local state
+    state="$(deployment_state "$unit")"
+    if [[ $state == active ]]; then
+        trap 'trap "" TERM INT; systemctl start "$unit" && service_ready || exit 1' EXIT
+        trap 'exit 143' TERM INT
+        deployment_stop "$unit"
+    fi
     deployment_archive "$service_dir" "$product"
 )
 
 service_restore() (
-    local name="${ARG_ARCHIVE:?}" file stage bundle ver
+    local name="${ARG_ARCHIVE:?}" file stage bundle ver path device port
+    for path in "$service_dir" "$data" "$conf" "$runtime" "$unit_file"; do
+        [[ ! -L $path && -e $path ]] || { echo "Invalid installation path: $path" >&2; exit 2; }
+    done
+    device="$(stat -c %d "$service_dir")"
+    for path in "$data" "$conf"; do
+        [[ -d $path && $(stat -c %d "$path") == "$device" ]] || {
+            echo "Restore requires local data and configuration directories" >&2; exit 2; }
+    done
     [[ $name =~ ^$product-[0-9]{8}-[0-9]{6}-[0-9]{9}\.tar\.gz$ ]] || exit 2
     file="$backup_dir/$name"
-    for path in "$file" "$file.sha256"; do
-        [[ -f $path && ! -L $path && $(stat -c %u:%a "$path") == 0:600 ]] || exit 2
-    done
-    [[ $(sha256sum < "$file" | cut -d' ' -f1) == "$(<"$file.sha256")" ]] || exit 1
+    verify_backup "$file" required
     ver="$(service_version)"
     [[ -n $ver && $(tar -xOzf "$file" VERSION) == "$ver" ]] || {
         echo 'Restore requires the matching service version.' >&2; exit 2; }
@@ -203,17 +207,18 @@ service_restore() (
     bundle="$stage/archive"
     trap 'rm -rf -- "${stage:?}"' EXIT
     tar -xzf "$file" -C "$stage" --no-same-owner --same-permissions
-    [[ -d $stage/data && -s $stage/conf/port ]]
-    [[ ! -L $stage/data && ! -L $stage/conf ]]
+    [[ -d $stage/data && -d $stage/conf && ! -L $stage/data && ! -L $stage/conf ]]
     deployment_validate_links "$stage" "$service_dir"
+    [[ -s $stage/conf/port ]]
+    port="$(<"$stage/conf/port")"
+    [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || exit 2
+    [[ $port == "$(<"$port_file")" ]] || { echo "Restore requires the same service port" >&2; exit 2; }
     chown -hR "$account:$account" "$stage/data"
     chgrp -hR "$account" "$stage/conf"
-    deployment_begin "$service_dir" "$unit" conf
+    deployment_begin "$service_dir" "$unit" conf restore
     deployment_checkpoint
-    mv "$service_dir/data" "$deployment_backup/pre-restore"
-    mv "$stage/data" "$data"
-    mv "$conf" "$deployment_backup/pre-restore-conf"
-    mv "$stage/conf" "$conf"
+    mv -T -- "$stage/data" "$data"
+    mv -T -- "$stage/conf" "$conf"
     runtime_configure
     deployment_start upgrade
     if (( !deployment_keep_stopped )); then service_ready; fi

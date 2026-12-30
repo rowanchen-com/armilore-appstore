@@ -1,0 +1,134 @@
+groups:
+  - id: general
+    label: {"zh-CN":"常规与上传","en":"General and uploads"}
+    fields:
+      - key: date_timezone
+        label: {"zh-CN":"时区 (date.timezone)","en":"Timezone (date.timezone)"}
+        placeholder: "UTC"
+      - key: short_open_tag
+        label: {"zh-CN":"短标签 (short_open_tag)","en":"Short tags (short_open_tag)"}
+        type: select
+        options:
+          - {"value":"On","label":{"zh-CN":"开启","en":"On"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off"}}
+      - key: display_errors
+        label: {"zh-CN":"显示错误 (display_errors)","en":"Display errors (display_errors)"}
+        type: select
+        options:
+          - {"value":"On","label":{"zh-CN":"开启","en":"On"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off"}}
+      - key: error_reporting
+        label: {"zh-CN":"错误报告级别 (error_reporting)","en":"Error reporting level (error_reporting)"}
+      - key: upload_max_filesize
+        label: {"zh-CN":"最大上传文件 (upload_max_filesize)","en":"Upload file limit (upload_max_filesize)"}
+        placeholder: "64M"
+      - key: max_file_uploads
+        label: {"zh-CN":"单次最多上传文件数 (max_file_uploads)","en":"Files per upload (max_file_uploads)"}
+      - key: post_max_size
+        label: {"zh-CN":"最大 POST 数据 (post_max_size)","en":"POST size limit (post_max_size)"}
+        placeholder: "64M"
+      - key: memory_limit
+        label: {"zh-CN":"脚本内存上限 (memory_limit)","en":"Script memory limit (memory_limit)"}
+        placeholder: "256M"
+      - key: max_execution_time
+        label: {"zh-CN":"最大执行时间 秒 (max_execution_time)","en":"Time limit (s) (max_execution_time)"}
+        placeholder: "120"
+      - key: max_input_time
+        label: {"zh-CN":"输入解析时限（秒） (max_input_time)","en":"Input parsing limit (s) (max_input_time)"}
+      - key: max_input_vars
+        label: {"zh-CN":"最大输入变量数 (max_input_vars)","en":"Input variable limit (max_input_vars)"}
+        placeholder: "3000"
+  - id: fpm
+    label: {"zh-CN":"FPM 进程池","en":"FPM pool"}
+    fields:
+      - key: pm
+        label: {"zh-CN":"并发模式 (pm)","en":"Process manager (pm)"}
+        type: select
+        options:
+          - {"value":"dynamic","label":{"zh-CN":"dynamic（动态均衡）","en":"dynamic (balanced)"}}
+          - {"value":"static","label":{"zh-CN":"static（固定高性能）","en":"static (fixed)"}}
+          - {"value":"ondemand","label":{"zh-CN":"ondemand（按需省内存）","en":"ondemand (low memory)"}}
+      - key: pm_max_children
+        label: {"zh-CN":"最大子进程 (pm.max_children)","en":"Child limit (pm.max_children)"}
+        placeholder: "32"
+      - key: pm_max_requests
+        label: {"zh-CN":"单进程最大请求数 (pm.max_requests)","en":"Requests per child (pm.max_requests)"}
+        placeholder: "1000"
+      - key: request_slowlog_timeout
+        label: {"zh-CN":"慢请求记录阈值 (request_slowlog_timeout)","en":"Slow request threshold (request_slowlog_timeout)"}
+        placeholder: "10s"
+      - key: pm_start_servers
+        label: {"zh-CN":"起始进程 (pm.start_servers)","en":"Initial workers (pm.start_servers)"}
+        placeholder: "4"
+      - key: pm_min_spare_servers
+        label: {"zh-CN":"最小空闲 (pm.min_spare_servers)","en":"Minimum idle (pm.min_spare_servers)"}
+        placeholder: "2"
+      - key: pm_max_spare_servers
+        label: {"zh-CN":"最大空闲 (pm.max_spare_servers)","en":"Maximum idle (pm.max_spare_servers)"}
+        placeholder: "8"
+  - id: opcache
+    label: {"en":"OPcache / JIT","zh-CN":"OPcache / JIT"}
+    fields:
+      - key: opcache_memory_consumption
+        label: {"zh-CN":"OPcache 内存 MB","en":"OPcache memory (MB)"}
+        placeholder: "128"
+      - key: opcache_interned_strings_buffer
+        label: {"zh-CN":"字符串缓冲 MB","en":"String buffer (MB)"}
+        placeholder: "16"
+      - key: opcache_max_accelerated_files
+        label: {"zh-CN":"最大缓存脚本数","en":"Cached script limit"}
+        placeholder: "10000"
+      - key: opcache_revalidate_freq
+        label: {"zh-CN":"校验频率 秒","en":"Recheck interval (s)"}
+        placeholder: "2"
+      - key: opcache_jit
+        label: {"zh-CN":"JIT 模式 (opcache.jit)","en":"JIT mode (opcache.jit)"}
+        type: select
+        options:
+          - {"value":"tracing","label":{"zh-CN":"tracing（推荐）","en":"tracing (recommended)"}}
+          - {"value":"function","label":{"zh-CN":"函数","en":"function"}}
+          - {"value":"disable","label":{"zh-CN":"disable（关闭）","en":"disable (off)"}}
+      - key: opcache_jit_buffer_size
+        label: {"zh-CN":"JIT 缓冲大小","en":"JIT buffer"}
+        placeholder: "64M"
+  - id: security
+    label: {"zh-CN":"禁用函数与 Session","en":"Functions and sessions"}
+    fields:
+      - key: disable_functions
+        label: {"zh-CN":"禁用危险函数（逗号分隔）","en":"Disabled functions (comma-separated)"}
+        type: textarea
+        placeholder: "exec,shell_exec,system,passthru"
+      - key: session_save_handler
+        label: {"zh-CN":"Session 存储驱动","en":"Session driver"}
+        type: select
+        options:
+          - {"value":"files","label":{"zh-CN":"文件","en":"files"}}
+          - {"value":"redis","label":{"en":"redis","zh-CN":"redis"}}
+          - {"value":"memcached","label":{"en":"memcached","zh-CN":"memcached"}}
+      - key: session_save_path
+        label: {"zh-CN":"Session 存储路径","en":"Session path"}
+        placeholder: "/tmp"
+      - key: session_gc_maxlifetime
+        label: {"zh-CN":"Session 有效期 秒","en":"Session lifetime (s)"}
+        placeholder: "1440"
+preset:
+  values: {"pm":"dynamic","upload_max_filesize":"100M","post_max_size":"100M","max_execution_time":"120","opcache_max_accelerated_files":"100000","opcache_revalidate_freq":"3","opcache_jit":"tracing"}
+  scenarios:
+    - id: "50"
+      label: {"zh-CN":"WordPress / 通用 (~50 MB)","en":"WordPress / General (~50 MB)"}
+      values: {"memory_limit":"256M","_process":"50","_cap":"128"}
+    - id: "80"
+      label: {"zh-CN":"Laravel / 框架 (~80 MB)","en":"Laravel / Framework (~80 MB)"}
+      values: {"memory_limit":"512M","_process":"80","_cap":"256"}
+    - id: "128"
+      label: {"zh-CN":"重型应用 (~128 MB)","en":"Heavy apps (~128 MB)"}
+      values: {"memory_limit":"512M","_process":"128","_cap":"512"}
+  scale:
+    - {"key":"_budget","divide":2,"min":256}
+    - {"key":"pm_max_children","from":"_budget","divide":"_process","min":8,"max":256}
+    - {"key":"pm_start_servers","from":"pm_max_children","divide":4,"min":2}
+    - {"key":"pm_min_spare_servers","from":"pm_max_children","divide":8,"min":2}
+    - {"key":"pm_max_spare_servers","from":"pm_max_children","divide":2,"min":4}
+    - {"key":"opcache_memory_consumption","from":"_budget","divide":4,"min":64,"max":"_cap"}
+    - {"key":"opcache_interned_strings_buffer","from":"opcache_memory_consumption","divide":4,"max":64}
+    - {"key":"opcache_jit_buffer_size","from":"opcache_memory_consumption","divide":2,"suffix":"M"}

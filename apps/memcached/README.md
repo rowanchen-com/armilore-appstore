@@ -1,13 +1,13 @@
 # Memcached
 
-本机内存缓存，关闭 UDP。未启用认证，重启后缓存清空。
+Loopback-only volatile cache with UDP disabled. Local clients are unauthenticated. Restarting clears all items.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `1.6.47` · `127.0.0.1:11211` · `armilore-memcached.service`
+Default version `1.6.47` · `127.0.0.1:11211` · `armilore-memcached.service`
 
-内存上限以 MiB 计。仅适合可重建的数据。
+Size the cache in MiB. Store only data that can be regenerated.
 
-## 维护
+## Maintenance
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/memcached/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/memcached/`

@@ -1,8 +1,9 @@
 # MySQL (Docker)
 
-容器化多实例 MySQL 数据库，支持同时运行 8.4 LTS 与 8.0 多个实例，与宿主机原生 MariaDB / MySQL 完全隔离、互不冲突。
+Containerized multi-instance MySQL supporting 8.4 LTS and 8.0 side-by-side. Fully isolated from host native MariaDB or MySQL installations.
 
-## 共存说明
+## Coexistence
 
-- 若宿主机已安装原生 MySQL 或 MariaDB 占用了 `3306` 端口，安装时只需将容器端口设置为 `3307`、`3308` 等空闲端口即可并行运行。
-- 默认仅监听 `127.0.0.1`，需要远程连接时可在「高级设置」开启「端口外部访问」。
+- If native MySQL/MariaDB already binds port `3306`, assign `3307` or `3308` during installation to run both engines simultaneously without conflict.
+
+The initial database and root password apply only when initializing an empty data directory. Port changes and rebuilds preserve these settings. Manage existing databases and passwords in MySQL.

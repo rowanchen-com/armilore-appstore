@@ -9,7 +9,11 @@ runtime_preflight() {
     if [[ $1 == install && $existing == 0 ]]; then
         memory="${ARG_MEMORY:-256}"
         [[ $memory =~ ^[1-9][0-9]{0,5}$ ]] || exit 2
-        if [[ $product != memcached ]]; then
+        if [[ $product == memcached ]]; then
+            [[ ${ARG_THREADS:-4} =~ ^(1|2|4|8|16)$ ]] || exit 2
+            [[ ${ARG_MAX_CONNECTIONS:-1024} =~ ^(256|512|1024|2048|4096)$ ]] || exit 2
+        else
+            [[ ${ARG_MAXMEMORY_POLICY:-noeviction} =~ ^(noeviction|volatile-lru|allkeys-lru|allkeys-lfu)$ ]] || exit 2
             IFS= read -r password || true
             [[ $password =~ ^[A-Za-z0-9_!@%+=.:-]{12,100}$ ]] || exit 2
             [[ ${ARG_PERSISTENCE:-aof} =~ ^(aof|rdb)$ ]] || exit 2
@@ -20,7 +24,8 @@ runtime_stage() { source_stage; }
 
 runtime_init() {
     if [[ $product == memcached ]]; then
-        printf 'MEMORY=%s\nPORT=%s\n' "$memory" "$port" > "$conf/memcached.env"
+        printf 'MEMORY=%s\nPORT=%s\nTHREADS=%s\nMAX_CONNECTIONS=%s\n' \
+            "$memory" "$port" "${ARG_THREADS:-4}" "${ARG_MAX_CONNECTIONS:-1024}" > "$conf/memcached.env"
         return
     fi
     local aof=no
@@ -36,7 +41,7 @@ appendonly $aof
 appendfsync everysec
 save 900 1 300 10 60 10000
 maxmemory ${memory}mb
-maxmemory-policy noeviction
+maxmemory-policy ${ARG_MAXMEMORY_POLICY:-noeviction}
 requirepass "$password"
 daemonize no
 logfile ""
@@ -54,8 +59,9 @@ cache_cli() {
 }
 runtime_configure() {
     if [[ $product == memcached ]]; then
-        unit_environment="EnvironmentFile=$conf/memcached.env"
-        service_unit "$runtime/$executable -l 127.0.0.1 -U 0 -m \$MEMORY -p \$PORT"
+        unit_environment="Environment=THREADS=4 MAX_CONNECTIONS=1024
+EnvironmentFile=$conf/memcached.env"
+        service_unit "$runtime/$executable -l 127.0.0.1 -U 0 -m \$MEMORY -p \$PORT -t \$THREADS -c \$MAX_CONNECTIONS"
     else
         service_unit "$runtime/$executable $conf/$product.conf"
     fi
@@ -76,6 +82,7 @@ runtime_ready() {
 runtime_action() {
     case "$1" in
         backup) service_backup ;;
+        restore) [[ $product != memcached ]] || exit 2; service_restore ;;
         stats)
             if [[ $product == memcached ]]; then memcached_request stats
             else cache_cli INFO memory; cache_cli INFO persistence; cache_cli INFO keyspace; fi ;;

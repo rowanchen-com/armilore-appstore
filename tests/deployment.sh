@@ -7,6 +7,7 @@ trap 'rm -rf -- "$root"' EXIT
 active=1
 systemctl() {
     case "$1" in
+        show) if (( active )); then echo active; else echo inactive; fi ;;
         stop) active=0 ;;
         is-active) (( active == 1 )) || return 3 ;;
         restart)
@@ -24,7 +25,18 @@ attempt() (
     set -eu
     stage="$(mktemp -d "$root/stage-XXXXXX")"
     bundle="$root/bundle"
-    mkdir -p "$stage/sbin"
+    mkdir -p "$stage/sbin" "$stage/lib"
+    echo extra > "$stage/lib/new"
+    # Emulate interruption just before and just after the first rename.
+    mv() {
+        if [[ "$*" == *"$root/server/sbin "* && "$*" == *"/.previous-"*"/sbin" ]]; then
+            if [[ $fault == before_move ]]; then exit 143; fi
+            command mv "$@"
+            if [[ $fault == after_move ]]; then exit 143; fi
+        else
+            command mv "$@"
+        fi
+    }
     echo new > "$stage/sbin/app"
     echo new > "$stage/VERSION"
     deployment_begin "$root/server" "qa-$RANDOM.service" conf
@@ -35,7 +47,7 @@ attempt() (
     deployment_start upgrade
     deployment_ok=1
 )
-for fault in config restart; do
+for fault in before_move after_move config restart; do
     set +e
     attempt
     result=$?
@@ -43,6 +55,7 @@ for fault in config restart; do
     test "$result" != 0
     test "$(cat "$root/server/VERSION")" = old
     test "$(cat "$root/server/sbin/app")" = old
+    test ! -e "$root/server/lib"
     test "$(cat "$root/server/conf/app")" = keep
     test "$(cat "$root/server/logs/current")" = untouched
 done

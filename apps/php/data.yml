@@ -7,300 +7,281 @@ kind: runtime
 deployment: standalone
 compatibility:
   min_panel: "0.0.1"
-  os: [linux]
   architectures: [amd64, arm64]
 lifecycle:
-  verify: running
+  verify: installed
   rollback: automatic
 homepage: "https://www.php.net/"
-description: {"zh-CN":"管理 PHP-FPM 与扩展，支持多版本共存。","zh-TW":"管理 PHP-FPM 與擴充套件，支援多版本並存。","en":"Manage parallel PHP-FPM versions and extensions."}
+description: {"zh-CN":"管理 PHP-FPM 与扩展，支持多版本共存。","en":"Manage parallel PHP-FPM versions and extensions."}
 capabilities: [runtime.fastcgi]
 workbench:
+  fastcgi_socket: run/php-fpm.sock
+  config_check: test-reload
+  tuning: php
+  extensions:
+    - {"slug":"opcache","name":"OPcache","package":"builtin/opcache","description":{"zh-CN":"字节码缓存与 JIT 加速","en":"Bytecode cache and JIT"}}
+    - {"slug":"pdo_mysql","name":"PDO MySQL","package":"builtin/pdo_mysql","description":{"zh-CN":"MySQL / MariaDB PDO 驱动","en":"MySQL / MariaDB PDO driver"}}
+    - {"slug":"pdo_pgsql","name":"PDO PostgreSQL","package":"builtin/pdo_pgsql","description":{"zh-CN":"PostgreSQL PDO 驱动","en":"PostgreSQL PDO driver"}}
+    - {"slug":"gd","name":"GD","package":"builtin/gd","description":{"zh-CN":"WebP / JPEG / PNG 图像处理","en":"WebP / JPEG / PNG processing"}}
+    - {"slug":"intl","name":"Intl","package":"builtin/intl","description":{"zh-CN":"Unicode 国际化支持","en":"Unicode and localization"}}
+    - {"slug":"mbstring","name":"Mbstring","package":"builtin/mbstring","description":{"zh-CN":"多字节字符串处理","en":"Multibyte strings"}}
+    - {"slug":"sodium","name":"Sodium","package":"builtin/sodium","description":{"zh-CN":"加密与密码哈希","en":"Encryption and password hashing"}}
+    - {"slug":"redis","name":"phpredis","package":"phpredis/phpredis","description":{"zh-CN":"Redis 客户端","en":"Redis client"}}
+    - {"slug":"apcu","name":"APCu","package":"apcu/apcu","description":{"zh-CN":"进程内用户数据缓存","en":"In-process cache"}}
+    - {"slug":"imagick","name":"Imagick","package":"imagick/imagick","description":{"zh-CN":"ImageMagick 图像与 PDF 处理","en":"ImageMagick images and PDF"}}
+    - {"slug":"swoole","name":"Swoole","package":"swoole/swoole","manual_on":["8.6"],"description":{"zh-CN":"协程与异步网络","en":"Coroutines and asynchronous networking"}}
+    - {"slug":"igbinary","name":"igbinary","package":"igbinary/igbinary","description":{"zh-CN":"紧凑二进制序列化","en":"Compact binary serialization"}}
+    - {"slug":"memcached","name":"Memcached","package":"php-memcached/php-memcached","description":{"zh-CN":"Memcached 客户端","en":"Memcached client"}}
+    - {"slug":"mongodb","name":"MongoDB","package":"mongodb/mongodb-extension","description":{"zh-CN":"MongoDB PHP 驱动","en":"MongoDB PHP driver"}}
+    - {"slug":"xdebug","name":"Xdebug","package":"xdebug/xdebug","description":{"zh-CN":"断点调试和性能分析","en":"Debugging and profiling"}}
+    - {"slug":"yaml","name":"YAML","package":"pecl/yaml","description":{"zh-CN":"YAML 解析与序列化","en":"YAML parsing and serialization"}}
+    - {"slug":"msgpack","name":"MessagePack","package":"msgpack/msgpack","description":{"zh-CN":"MessagePack 二进制序列化","en":"MessagePack binary serialization"}}
+    - {"slug":"protobuf","name":"Protobuf","package":"protobuf/protobuf","description":{"zh-CN":"Protocol Buffers 消息编解码","en":"Protocol Buffers message encoding and decoding"}}
+    - {"slug":"amqp","name":"AMQP","package":"amqp/amqp","description":{"zh-CN":"连接 RabbitMQ 等消息代理","en":"Connect to message brokers such as RabbitMQ"}}
   service_units: ["armilore-php${VERSION}-fpm"]
-  process_names: ["php-fpm*"]
   config_path: ${ARMILORE_ROOT}/server/php/${VERSION}/etc/php.ini
   secondary_config_path: ${ARMILORE_ROOT}/server/php/${VERSION}/etc/php-fpm.d/www.conf
   secondary_label: php-fpm.d/www.conf
   log_path: ${ARMILORE_ROOT}/server/php/${VERSION}/logs/php-fpm.log
+  tune_overrides:
+    - path: conf.d/99-armilore.ini
+      fields:
+        memory_limit: memory_limit
+        upload_max_filesize: upload_max_filesize
+        post_max_size: post_max_size
+        max_execution_time: max_execution_time
+        max_input_vars: max_input_vars
+        date_timezone: date.timezone
+        opcache_memory_consumption: opcache.memory_consumption
+        opcache_interned_strings_buffer: opcache.interned_strings_buffer
+        opcache_max_accelerated_files: opcache.max_accelerated_files
+        opcache_revalidate_freq: opcache.revalidate_freq
+    - path: php-fpm.d/zz-armilore.conf
+      section: www
+      fields:
+        pm_max_children: pm.max_children
+        pm_max_requests: pm.max_requests
+        memory_limit: php_admin_value[memory_limit]
+        upload_max_filesize: php_admin_value[upload_max_filesize]
+        post_max_size: php_admin_value[post_max_size]
+        max_execution_time: php_admin_value[max_execution_time]
   tune_fields:
-    - { key: short_open_tag, directive: short_open_tag, format: php_ini }
-    - { key: date_timezone, directive: date.timezone, format: php_ini }
-    - { key: display_errors, directive: display_errors, format: php_ini }
-    - { key: error_reporting, directive: error_reporting, format: php_ini }
-    - { key: disable_functions, directive: disable_functions, format: php_ini }
-    - { key: upload_max_filesize, directive: upload_max_filesize, format: php_ini }
-    - { key: post_max_size, directive: post_max_size, format: php_ini }
-    - { key: max_file_uploads, directive: max_file_uploads, format: php_ini }
-    - { key: memory_limit, directive: memory_limit, format: php_ini }
-    - { key: max_execution_time, directive: max_execution_time, format: php_ini }
-    - { key: max_input_time, directive: max_input_time, format: php_ini }
-    - { key: max_input_vars, directive: max_input_vars, format: php_ini }
-    - { key: opcache_memory_consumption, directive: opcache.memory_consumption, format: php_ini }
-    - { key: opcache_interned_strings_buffer, directive: opcache.interned_strings_buffer, format: php_ini }
-    - { key: opcache_max_accelerated_files, directive: opcache.max_accelerated_files, format: php_ini }
-    - { key: opcache_revalidate_freq, directive: opcache.revalidate_freq, format: php_ini }
-    - { key: opcache_jit, directive: opcache.jit, format: php_ini }
-    - { key: opcache_jit_buffer_size, directive: opcache.jit_buffer_size, format: php_ini }
-    - { key: session_save_handler, directive: session.save_handler, format: php_ini }
-    - { key: session_save_path, directive: session.save_path, format: php_ini }
-    - { key: session_gc_maxlifetime, directive: session.gc_maxlifetime, format: php_ini }
-    - { key: pm, directive: pm, format: php_ini, target: secondary }
-    - { key: pm_max_children, directive: pm.max_children, format: php_ini, target: secondary }
-    - { key: pm_start_servers, directive: pm.start_servers, format: php_ini, target: secondary }
-    - { key: pm_min_spare_servers, directive: pm.min_spare_servers, format: php_ini, target: secondary }
-    - { key: pm_max_spare_servers, directive: pm.max_spare_servers, format: php_ini, target: secondary }
+    - { key: short_open_tag, directive: short_open_tag, format: ini }
+    - { key: date_timezone, directive: date.timezone, format: ini }
+    - { key: display_errors, directive: display_errors, format: ini }
+    - { key: error_reporting, directive: error_reporting, format: ini }
+    - { key: disable_functions, directive: disable_functions, format: ini }
+    - { key: upload_max_filesize, directive: upload_max_filesize, format: ini }
+    - { key: post_max_size, directive: post_max_size, format: ini }
+    - { key: max_file_uploads, directive: max_file_uploads, format: ini }
+    - { key: memory_limit, directive: memory_limit, format: ini }
+    - { key: max_execution_time, directive: max_execution_time, format: ini }
+    - { key: max_input_time, directive: max_input_time, format: ini }
+    - { key: max_input_vars, directive: max_input_vars, format: ini }
+    - { key: opcache_memory_consumption, directive: opcache.memory_consumption, format: ini }
+    - { key: opcache_interned_strings_buffer, directive: opcache.interned_strings_buffer, format: ini }
+    - { key: opcache_max_accelerated_files, directive: opcache.max_accelerated_files, format: ini }
+    - { key: opcache_revalidate_freq, directive: opcache.revalidate_freq, format: ini }
+    - { key: opcache_jit, directive: opcache.jit, format: ini }
+    - { key: opcache_jit_buffer_size, directive: opcache.jit_buffer_size, format: ini }
+    - { key: session_save_handler, directive: session.save_handler, format: ini }
+    - { key: session_save_path, directive: session.save_path, format: ini }
+    - { key: session_gc_maxlifetime, directive: session.gc_maxlifetime, format: ini }
+    - { key: pm, directive: pm, format: section_ini, section: www, target: secondary }
+    - { key: pm_max_children, directive: pm.max_children, format: section_ini, section: www, target: secondary }
+    - { key: pm_max_requests, directive: pm.max_requests, format: section_ini, section: www, target: secondary }
+    - { key: request_slowlog_timeout, format: section_ini, section: www, target: secondary }
+    - { key: pm_start_servers, directive: pm.start_servers, format: section_ini, section: www, target: secondary }
+    - { key: pm_min_spare_servers, directive: pm.min_spare_servers, format: section_ini, section: www, target: secondary }
+    - { key: pm_max_spare_servers, directive: pm.max_spare_servers, format: section_ini, section: www, target: secondary }
 mounts:
   - host: ${ARMILORE_ROOT}/server/php
-    description: {"zh-CN":"多版本独立 PHP 二进制、php.ini、conf.d、FPM Pool、Unix Socket 与日志目录","zh-TW":"多版本獨立 PHP 執行檔、php.ini、conf.d、FPM Pool、Unix Socket 與日誌目錄","en":"Co-installable PHP binaries, php.ini, conf.d, FPM pools, Unix sockets, and logs"}
+    description: {"zh-CN":"多版本独立 PHP 二进制、php.ini、conf.d、FPM Pool、Unix Socket 与日志目录","en":"Co-installable PHP binaries, php.ini, conf.d, FPM pools, Unix sockets, and logs"}
   - host: ${ARMILORE_ROOT}/panel/tools/pie
-    description: {"zh-CN":"PHP 基金会官方 PIE 扩展管理器（面板内置工具，不污染系统目录）","zh-TW":"PHP 基金會官方 PIE 擴充套件管理器（面板內建工具，不污染系統目錄）","en":"Official PHP Foundation PIE extension installer (panel-internal tool, zero /usr/local clutter)"}
-messages:
-  unavailable: {"zh-CN":"此版本暂不支持快速安装，请选择源码编译。","zh-TW":"此版本暫不支援快速安裝，請選擇原始碼編譯。","en":"Quick install is unavailable for this version. Select Compile from source."}
-  protected: {"zh-CN":"核心内置扩展不可移除","zh-TW":"核心內建擴充套件不可移除","en":"Built-in core extension cannot be removed"}
-  install_failed: {"zh-CN":"PIE 扩展安装失败，详见下方日志","zh-TW":"PIE 擴充套件安裝失敗，請查看下方日誌","en":"PIE extension installation failed; inspect log output below"}
-  removal_failed: {"zh-CN":"扩展卸载失败，详见下方日志","zh-TW":"擴充套件移除失敗，請查看下方日誌","en":"Extension removal failed; inspect log output below"}
-inventory:
-  columns:
-    - key: version
-      label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-    - key: socket
-      label: {"zh-CN":"FPM 套接字","zh-TW":"FPM 套接字","en":"FPM Socket"}
-    - key: modules
-      label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Loaded extensions"}
-    - key: status
-      label: {"zh-CN":"状态","zh-TW":"狀態","en":"Status"}
-  actions: [add, remove, tuning, tune, restart, reload, set-default, modules, test, info, upgrade, uninstall]
-  create: [install]
+    description: {"zh-CN":"PIE 扩展管理器","en":"PIE extension installer"}
 actions:
   - id: install
     resource: version
-    label: {"zh-CN":"安装 PHP 版本","zh-TW":"安裝 PHP 版本","en":"Install PHP Version"}
+    label: {"zh-CN":"安装 PHP 版本","en":"Install PHP Version"}
     fields:
-      - key: build
-        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
+      - key: version
+        label: {"zh-CN":"PHP 版本","en":"PHP version"}
+        type: select
+        choices: catalog/versions
+        required: true
+      - &build_method
+        key: build
+        label: {"zh-CN":"安装方式","en":"Installation method"}
         type: select
         options: [source, prebuilt]
         default: source
         required: true
         display:
-          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
-          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
-      - key: profile
-        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
-        type: select
-        options: [standard, extended]
-        default: standard
-        required: true
-        display:
-          standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
-          extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"增加 AVIF 图片、LiteSpeed 和 systemd 支持。","zh-TW":"新增支援 AVIF, LiteSpeed, systemd","en":"Adds support for AVIF, LiteSpeed, systemd"}
-      - key: version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP version"}
-        type: select
-        choices: catalog/versions
-        required: true
-      - key: extensions
-        label: {"zh-CN":"额外安装的扩展（选填）","zh-TW":"額外安裝的擴充套件（選填）","en":"Additional extensions (optional)"}
-        type: text
-        default: ""
-        pattern: "([a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?)*)?"
-        hint: {"zh-CN":"可选，多个扩展用逗号分隔，例如 phpredis/phpredis,apcu/apcu。","zh-TW":"選填，多個擴充請用逗號分隔，例如 phpredis/phpredis,apcu/apcu。","en":"Optional, comma-separated packages such as phpredis/phpredis,apcu/apcu."}
-  - id: add
-    retryfield: extensions
-    resource: version
-    label: {"zh-CN":"安装扩展 (PIE)","zh-TW":"安裝擴充套件 (PIE)","en":"Install Extensions (PIE)"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
-      - key: extensions
-        choices: self/extensions
-        label: {"zh-CN":"PIE 扩展包（Packagist vendor/name，逗号分隔）","zh-TW":"PIE 擴充套件（Packagist vendor/name，逗號分隔）","en":"PIE Extensions (Packagist vendor/name, comma separated)"}
+          source: {"zh-CN":"源码编译","en":"Compile from source"}
+          prebuilt: {"zh-CN":"快速安装","en":"Quick install"}
+        hint: {"zh-CN":"内置 GD、cURL、Intl、Mbstring、ZIP 及 MySQL、PostgreSQL 驱动。","en":"Includes GD, cURL, Intl, Mbstring, ZIP, MySQL and PostgreSQL drivers."}
+      - &build_modules
+        key: profile
+        label: {"zh-CN":"编译选项","en":"Build options"}
         type: multiple
-        required: true
-        pattern: "[a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9_.-]+/[a-z0-9_.-]+(:[a-zA-Z0-9_.^~-]+)?)*"
-        default: "phpredis/phpredis"
-        hint: {"zh-CN":"使用 PHP 基金会官方 PIE 安装 Packagist php-ext 扩展（支持任意 vendor/package 或指定版本如 xdebug/xdebug:^3.4）。","zh-TW":"使用 PHP 基金會官方 PIE 安裝 Packagist php-ext 擴充（支援任意 vendor/package）。","en":"Installs Packagist php-ext packages via official PHP PIE (supports custom vendor/package or version constraint)."}
-  - id: remove
-    retryfield: extensions
+        options: [avif, litespeed, systemd]
+        display:
+          avif: {"zh-CN":"GD · AVIF","en":"GD · AVIF"}
+          litespeed: {"zh-CN":"LiteSpeed","en":"LiteSpeed"}
+          systemd: {"zh-CN":"FPM · systemd","en":"FPM · systemd"}
+      - key: extensions
+        label: {"zh-CN":"PHP 扩展","en":"PHP extensions to install"}
+        type: multiple
+        suggest: workbench/extensions
+        pattern: "[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?)*"
+        hint: {"zh-CN":"勾选的扩展由 PIE 在本机编译，安装后也可以单独增删。","en":"PIE builds selected extensions locally. You can also manage them after installation."}
+  - id: add
     resource: version
-    label: {"zh-CN":"卸载扩展 (PIE)","zh-TW":"移除擴充套件 (PIE)","en":"Remove Extensions (PIE)"}
+    label: {"zh-CN":"安装扩展 (PIE)","en":"Install Extensions (PIE)"}
+    fields:
+      - key: extensions
+        label: {"zh-CN":"PHP 扩展","en":"PHP extensions"}
+        type: multiple
+        suggest: workbench/extensions
+        required: true
+        pattern: "[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?)*"
+        hint: {"zh-CN":"使用 PHP 基金会官方 PIE 安装 Packagist php-ext 扩展（支持任意 vendor/package 或指定版本如 xdebug/xdebug:^3.4）。","en":"Installs Packagist php-ext packages via official PHP PIE (supports custom vendor/package or version constraint)."}
+  - id: remove
+    resource: version
+    label: {"zh-CN":"卸载扩展 (PIE)","en":"Remove Extensions (PIE)"}
     destructive: true
     fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
       - key: extensions
-        choices: self/installed_extensions
-        label: {"zh-CN":"已装动态扩展名（逗号分隔）","zh-TW":"已裝動態擴充套件（逗號分隔）","en":"Installed dynamic extensions"}
+        label: {"zh-CN":"已装动态扩展名（逗号分隔）","en":"Installed dynamic extensions"}
         type: multiple
         required: true
         pattern: "[a-z0-9_-]+(,[a-z0-9_-]+)*"
+  - id: pool-list
+    resource: version
+    label: {"zh-CN":"列出独立 FPM 池","en":"List dedicated FPM pools"}
+  - id: pool-create
+    resource: version
+    label: {"zh-CN":"创建独立 FPM 池","en":"Create dedicated FPM pool"}
+    fields:
+      - key: pool
+        label: {"zh-CN":"池名称","en":"Pool name"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_-]{0,30}"
+      - key: user
+        label: {"zh-CN":"Linux 账户","en":"Linux account"}
+        type: text
+        required: true
+        pattern: "[a-z_][a-z0-9_-]{0,30}"
+      - key: workers
+        label: {"zh-CN":"最大子进程数","en":"Maximum workers"}
+        type: text
+        default: "4"
+        required: true
+        pattern: "[1-9][0-9]{0,3}"
+  - id: pool-update
+    resource: version
+    label: {"zh-CN":"更新独立 FPM 池","en":"Update dedicated FPM pool"}
+    fields:
+      - key: pool
+        label: {"zh-CN":"池名称","en":"Pool name"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_-]{0,30}"
+      - key: user
+        label: {"zh-CN":"Linux 账户","en":"Linux account"}
+        type: text
+        required: true
+        pattern: "[a-z_][a-z0-9_-]{0,30}"
+      - key: workers
+        label: {"zh-CN":"最大子进程数","en":"Maximum workers"}
+        type: text
+        default: "4"
+        required: true
+        pattern: "[1-9][0-9]{0,3}"
+  - id: pool-remove
+    resource: version
+    destructive: true
+    label: {"zh-CN":"删除独立 FPM 池","en":"Remove dedicated FPM pool"}
+    fields:
+      - key: pool
+        label: {"zh-CN":"池名称","en":"Pool name"}
+        type: text
+        required: true
+        pattern: "[a-z][a-z0-9_-]{0,30}"
   - id: start
     resource: version
-    label: {"zh-CN":"启动 FPM","zh-TW":"啟動 FPM","en":"Start FPM"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"启动 FPM","en":"Start FPM"}
   - id: reload
     resource: version
-    label: {"zh-CN":"平滑重载 FPM","zh-TW":"平滑重載 FPM","en":"Reload FPM"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"平滑重载 FPM","en":"Reload FPM"}
   - id: restart
     resource: version
-    label: {"zh-CN":"重启 FPM","zh-TW":"重啟 FPM","en":"Restart FPM"}
+    label: {"zh-CN":"重启 FPM","en":"Restart FPM"}
     destructive: true
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
   - id: stop
     resource: version
-    label: {"zh-CN":"停止 FPM","zh-TW":"停止 FPM","en":"Stop FPM"}
+    label: {"zh-CN":"停止 FPM","en":"Stop FPM"}
     destructive: true
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
   - id: set-default
+    destructive: true
     resource: version
-    label: {"zh-CN":"设为默认 CLI 版本","zh-TW":"設為預設 CLI 版本","en":"Set Default CLI"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
-        hint: {"zh-CN":"仅按需将所选版本的 php 软链至 /usr/local/bin/php，不额外污染系统目录。","zh-TW":"僅按需將所選版本的 php 符號連結至 /usr/local/bin/php，不額外污染系統目錄。","en":"Symlinks only php to /usr/local/bin/php on demand (AcePanel-style, zero extra symlinks)."}
+    label: {"zh-CN":"设为默认 CLI 版本","en":"Set Default CLI"}
   - id: modules
     resource: version
-    label: {"zh-CN":"已加载扩展","zh-TW":"已載入擴充套件","en":"Loaded Modules"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"已加载扩展","en":"Loaded Modules"}
   - id: test
     resource: version
-    label: {"zh-CN":"校验 FPM 配置","zh-TW":"校驗 FPM 設定","en":"Test FPM Config"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"校验 FPM 配置","en":"Test FPM Config"}
   - id: tuning
     resource: version
-    label: {"zh-CN":"查看 FPM 调优参数","zh-TW":"檢視 FPM 調校參數","en":"Inspect FPM tuning"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"查看 FPM 调优参数","en":"Inspect FPM tuning"}
   - id: tune
     resource: version
     destructive: true
-    label: {"zh-CN":"更新 FPM 进程与资源限制","zh-TW":"更新 FPM 行程與資源限制","en":"Update FPM pool limits"}
+    label: {"zh-CN":"更新 FPM 进程与资源限制","en":"Update FPM pool limits"}
     fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
       - key: workers
-        label: {"zh-CN":"最大子进程数 (8–2048)","zh-TW":"最大子行程數 (8–2048)","en":"Max children (8–2048)"}
+        label: {"zh-CN":"最大子进程数 (8–2048)","en":"Max children (8–2048)"}
         type: text
         required: true
         default: "32"
         pattern: "[1-9][0-9]{0,5}"
       - key: requests
-        label: {"zh-CN":"单进程最大请求 (1–999999)","zh-TW":"單行程最大請求 (1–999999)","en":"Requests per child (1–999999)"}
+        label: {"zh-CN":"单进程最大请求 (1–999999)","en":"Requests per child (1–999999)"}
         type: text
         required: true
         default: "1000"
         pattern: "[1-9][0-9]{0,5}"
       - key: memory
-        label: {"zh-CN":"内存限制 (16–16384 MiB)","zh-TW":"記憶體限制 (16–16384 MiB)","en":"Memory limit (16–16384 MiB)"}
+        label: {"zh-CN":"内存限制 (16–16384 MiB)","en":"Memory limit (16–16384 MiB)"}
         type: text
         required: true
         default: "256"
         pattern: "[1-9][0-9]{0,5}"
       - key: upload
-        label: {"zh-CN":"上传大小 (1–4096 MiB)","zh-TW":"上傳大小 (1–4096 MiB)","en":"Upload limit (1–4096 MiB)"}
+        label: {"zh-CN":"上传大小 (1–4096 MiB)","en":"Upload limit (1–4096 MiB)"}
         type: text
         required: true
         default: "64"
         pattern: "[1-9][0-9]{0,5}"
       - key: seconds
-        label: {"zh-CN":"执行超时 (1–86400 s)","zh-TW":"執行逾時 (1–86400 s)","en":"Execution timeout (1–86400 s)"}
+        label: {"zh-CN":"执行超时 (1–86400 s)","en":"Execution timeout (1–86400 s)"}
         type: text
         required: true
         default: "120"
         pattern: "[1-9][0-9]{0,5}"
   - id: info
     resource: version
-    label: {"zh-CN":"查看路径与 PIE 状态","zh-TW":"檢視路徑與 PIE 狀態","en":"Paths & PIE Info"}
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+    label: {"zh-CN":"查看路径与 PIE 状态","en":"Paths & PIE Info"}
   - id: upgrade
     destructive: true
     resource: version
-    label: {"zh-CN":"升级或重新构建","zh-TW":"升級或重新建置","en":"Upgrade or rebuild"}
+    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
     fields:
-      - key: build
-        label: {"zh-CN":"安装方式","zh-TW":"安裝方式","en":"Installation method"}
-        type: select
-        options: [source, prebuilt]
-        default: source
-        required: true
-        display:
-          source: {"zh-CN":"源码编译","zh-TW":"原始碼編譯","en":"Compile from source"}
-          prebuilt: {"zh-CN":"快速安装","zh-TW":"快速安裝","en":"Quick install"}
-      - key: profile
-        label: {"zh-CN":"额外功能","zh-TW":"額外功能","en":"Extra features"}
-        type: select
-        options: [standard, extended]
-        default: standard
-        required: true
-        display:
-          standard: {"zh-CN":"标准","zh-TW":"標準","en":"Standard"}
-          extended: {"zh-CN":"扩展（仅源码编译）","zh-TW":"擴充（僅原始碼編譯）","en":"Extended (source only)"}
-        hint: {"zh-CN":"增加 AVIF 图片、LiteSpeed 和 systemd 支持。","zh-TW":"新增支援 AVIF, LiteSpeed, systemd","en":"Adds support for AVIF, LiteSpeed, systemd"}
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true
+      - *build_method
+      - *build_modules
   - id: uninstall
     resource: version
-    label: {"zh-CN":"卸载指定版本","zh-TW":"解除安裝指定版本","en":"Uninstall Version"}
+    label: {"zh-CN":"卸载指定版本","en":"Uninstall Version"}
     destructive: true
-    fields:
-      - key: version
-        choices: runtime.fastcgi/version
-        label: {"zh-CN":"PHP 版本","zh-TW":"PHP 版本","en":"PHP Version"}
-        type: text
-        required: true

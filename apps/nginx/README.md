@@ -1,13 +1,15 @@
 # Nginx
 
-默认使用源码编译，可添加 WebDAV 文件管理、缓存清理和图片处理功能。快速安装使用现成的安装包，不含这些额外功能。
+Source builds let you select WebDAV extensions, cache purging and image filtering independently. Rebuilds reuse the previous selection and leave stopped services stopped. Before switching to the standard prebuilt package, check whether any sites depend on optional modules.
 
-独立版安装在 `server/nginx/`。面板根据网站设置生成配置，应用包负责检查和重载服务。
+Nginx installs under `server/nginx/`. The panel renders the site configuration and the package provides configuration checks and reloads.
 
-## 使用说明
+## Usage
 
-在网站页选择实际运行的服务。避免两个实例绑定同一地址和端口。配置变更前先备份自定义文件。
+Start Nginx from the app store before creating a website. You can validate and save a configuration while the service is stopped. Changes take effect on the next start.
 
-## 目录
+New configurations include `conf/custom.d/*.conf` inside the `http` block. Upgrades preserve the existing `nginx.conf`. The package validates this include before reload.
 
-安装目录为 `<root>/server/nginx/`。
+## Paths
+
+Files are installed under `<root>/server/nginx/`.

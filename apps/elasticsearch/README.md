@@ -1,15 +1,15 @@
 # Elasticsearch
 
-官方发行包和内置 JDK，单节点本机访问，使用 elastic 账号认证。
+Single-node upstream distribution with the bundled JDK, loopback HTTP and elastic authentication.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `9.6.0` · `127.0.0.1:9200` · `armilore-elasticsearch.service`
+Default version `9.6.0` · `127.0.0.1:9200` · `armilore-elasticsearch.service`
 
-安装时设置 elastic 引导密码。若自行轮换密码，同步更新仅 root 可读的 conf/client.curl，否则就绪检查会失败。
+Installation sets the elastic bootstrap password. Update the root-only conf/client.curl after a password rotation to keep authenticated readiness checks working.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/elasticsearch/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/elasticsearch/`

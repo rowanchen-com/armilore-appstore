@@ -1,11 +1,11 @@
 # DBX
 
-通过 Docker Compose 部署数据库管理客户端。默认仅监听 `127.0.0.1:4224`，数据目录位于 `docker/apps/dbx/`。
+Deploy a database client via Docker Compose. The default listener is `127.0.0.1:4224` and persistent data lives in `docker/apps/dbx/`.
 
-## 使用说明
+## Usage
 
-需要可用的 Docker 引擎和 Compose 插件。设置访问密码后再提供外部访问。更新前备份 `data/` 和 `backups/`，镜像回退不会还原数据库数据。
+Requires Docker and the Compose plugin. Set a password before exposing the service. Back up `data/` and `backups/` before upgrading. An image rollback does not restore database contents.
 
-## 目录
+## Paths
 
-`data/` 存放应用数据，`backups/` 存放导出文件，`logs/` 存放日志。卸载保留这些挂载目录。
+`data/` stores application state, `backups/` stores exports and `logs/` stores logs. Uninstall preserves these directories.

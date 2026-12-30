@@ -1,0 +1,55 @@
+groups:
+  - id: general
+    label: {"zh-CN":"网络与安全","en":"Network and security"}
+    fields:
+      - key: databases
+        label: {"zh-CN":"数据库数量 (databases)","en":"Database count (databases)"}
+        placeholder: "16"
+      - key: timeout
+        label: {"zh-CN":"空闲断开秒数 (timeout)","en":"Idle timeout (s) (timeout)"}
+        placeholder: "0"
+      - key: tcp_keepalive
+        label: {"zh-CN":"TCP 保活秒数 (tcp-keepalive)","en":"TCP keepalive (s) (tcp-keepalive)"}
+        placeholder: "300"
+  - id: memory
+    label: {"zh-CN":"内存与持久化","en":"Memory and persistence"}
+    fields:
+      - key: maxmemory
+        label: {"zh-CN":"最大内存 (maxmemory)","en":"Max memory (maxmemory)"}
+        placeholder: "512mb"
+      - key: maxmemory_policy
+        label: {"zh-CN":"淘汰策略 (maxmemory-policy)","en":"Eviction policy (maxmemory-policy)"}
+        type: select
+        options:
+          - {"value":"volatile-lru","label":{"en":"volatile-lru","zh-CN":"volatile-lru"}}
+          - {"value":"allkeys-lru","label":{"en":"allkeys-lru","zh-CN":"allkeys-lru"}}
+          - {"value":"allkeys-lfu","label":{"en":"allkeys-lfu","zh-CN":"allkeys-lfu"}}
+          - {"value":"noeviction","label":{"en":"noeviction","zh-CN":"noeviction"}}
+          - {"value":"volatile-ttl","label":{"en":"volatile-ttl","zh-CN":"volatile-ttl"}}
+      - key: appendonly
+        label: {"zh-CN":"AOF 持久化 (appendonly)","en":"AOF persistence (appendonly)"}
+        type: select
+        options:
+          - {"value":"yes","label":{"zh-CN":"yes（开启）","en":"yes (on)"}}
+          - {"value":"no","label":{"zh-CN":"no（关闭）","en":"no (off)"}}
+      - key: appendfsync
+        label: {"zh-CN":"AOF 刷盘策略 (appendfsync)","en":"AOF sync policy (appendfsync)"}
+        type: select
+        options:
+          - {"value":"everysec","label":{"zh-CN":"everysec（每秒，推荐）","en":"everysec (recommended)"}}
+          - {"value":"always","label":{"zh-CN":"always（每次写入）","en":"always (every write)"}}
+          - {"value":"no","label":{"zh-CN":"no（系统调度）","en":"no (OS scheduling)"}}
+preset:
+  values: {"appendfsync":"everysec"}
+  scenarios:
+    - id: "mixed"
+      label: {"zh-CN":"混合缓存与存储","en":"Cache and storage"}
+      values: {"maxmemory_policy":"volatile-lru","appendonly":"yes"}
+    - id: "cache"
+      label: {"zh-CN":"纯缓存 (allkeys-lru)","en":"Cache only (allkeys-lru)"}
+      values: {"maxmemory_policy":"allkeys-lru","appendonly":"no"}
+    - id: "persistent"
+      label: {"zh-CN":"持久化存储 (noeviction)","en":"Storage (noeviction)"}
+      values: {"maxmemory_policy":"noeviction","appendonly":"yes"}
+  scale:
+    - {"key":"maxmemory","factor":0.35,"min":128,"suffix":"mb"}

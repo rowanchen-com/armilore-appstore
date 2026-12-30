@@ -1,15 +1,15 @@
 # MySQL
 
-快速安装适用于 Ubuntu 24.04。默认开启自动切换，在其他系统上或对应版本还没有安装包时，会改用源码编译。源码编译至少需要 20 GiB 临时空间和 2800 MiB 可用内存。
+Quick install is available on Ubuntu 24.04. With automatic fallback enabled, other systems and versions without a package compile from source. Allow at least 20 GiB of temporary space and 2800 MiB of available RAM for compilation.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `8.4.13` · `127.0.0.1:3306` · `armilore-mysql.service`
+Default version `8.4.13` · `127.0.0.1:3306` · `armilore-mysql.service`
 
-本机管理员通过独立套接字访问。不要让其他 SQL 实例共用此端口、数据或套接字。
+The local administrator connects over a dedicated socket. Give each SQL server a separate port and data directory.
 
-## 维护
+## Maintenance
 
-支持全库导出、单库备份和空库恢复。删除单库前先保存备份。升级仅限兼容版本，新系列请使用逻辑迁移。
+Use full exports and individual dumps. Restore an individual dump into an empty database. Dropping a database first saves a dump. Use a logical migration for a different series.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/mysql/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/mysql/`

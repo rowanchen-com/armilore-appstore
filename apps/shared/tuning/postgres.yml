@@ -1,0 +1,60 @@
+groups:
+  - id: general
+    label: {"zh-CN":"常规与内存 (PGTune)","en":"General and memory (PGTune)"}
+    fields:
+      - key: max_connections
+        label: {"zh-CN":"最大连接数 (max_connections)","en":"Max connections (max_connections)"}
+        placeholder: "200"
+      - key: shared_buffers
+        label: {"zh-CN":"共享缓冲区 (shared_buffers)","en":"Shared buffers (shared_buffers)"}
+        placeholder: "1GB"
+      - key: effective_cache_size
+        label: {"zh-CN":"有效缓存估算 (effective_cache_size)","en":"Cache estimate (effective_cache_size)"}
+        placeholder: "3GB"
+      - key: maintenance_work_mem
+        label: {"zh-CN":"维护内存 (maintenance_work_mem)","en":"Maintenance memory (maintenance_work_mem)"}
+        placeholder: "256MB"
+      - key: work_mem
+        label: {"zh-CN":"单操作内存 (work_mem)","en":"Memory per operation (work_mem)"}
+        placeholder: "16MB"
+  - id: wal
+    label: {"zh-CN":"WAL 与 IO","en":"WAL and IO"}
+    fields:
+      - key: wal_buffers
+        label: {"zh-CN":"WAL 缓冲 (wal_buffers)","en":"WAL buffers (wal_buffers)"}
+        placeholder: "16MB"
+      - key: min_wal_size
+        label: {"zh-CN":"最小 WAL (min_wal_size)","en":"Minimum WAL (min_wal_size)"}
+        placeholder: "1GB"
+      - key: max_wal_size
+        label: {"zh-CN":"最大 WAL (max_wal_size)","en":"Maximum WAL (max_wal_size)"}
+        placeholder: "4GB"
+      - key: checkpoint_completion_target
+        label: {"zh-CN":"Checkpoint 目标","en":"Checkpoint target"}
+        placeholder: "0.9"
+      - key: random_page_cost
+        label: {"zh-CN":"随机页代价 (SSD 1.1 / HDD 4.0)","en":"Random page cost (SSD 1.1 / HDD 4.0)"}
+        placeholder: "1.1"
+      - key: effective_io_concurrency
+        label: {"zh-CN":"并发 IO (SSD 200 / NVMe 1000)","en":"Concurrent IO (SSD 200 / NVMe 1000)"}
+        placeholder: "200"
+      - key: log_min_duration_statement
+        label: {"zh-CN":"慢查询记录阈值（毫秒） (log_min_duration_statement)","en":"Slow query threshold (ms) (log_min_duration_statement)"}
+preset:
+  values: {"max_connections":"200","wal_buffers":"16MB","min_wal_size":"1GB","max_wal_size":"4GB","checkpoint_completion_target":"0.9"}
+  scenarios:
+    - id: "ssd"
+      label: {"en":"SSD","zh-CN":"SSD"}
+      values: {"random_page_cost":"1.1","effective_io_concurrency":"200"}
+    - id: "nvme"
+      label: {"en":"NVMe","zh-CN":"NVMe"}
+      values: {"random_page_cost":"1.1","effective_io_concurrency":"1000"}
+    - id: "hdd"
+      label: {"en":"HDD","zh-CN":"HDD"}
+      values: {"random_page_cost":"4.0","effective_io_concurrency":"2"}
+  scale:
+    - {"key":"_budget","min":512}
+    - {"key":"shared_buffers","from":"_budget","divide":4,"suffix":"MB"}
+    - {"key":"effective_cache_size","from":"_budget","factor":0.75,"suffix":"MB"}
+    - {"key":"maintenance_work_mem","from":"_budget","divide":16,"max":8192,"suffix":"MB"}
+    - {"key":"work_mem","from":"_budget","divide":800,"min":4,"suffix":"MB"}

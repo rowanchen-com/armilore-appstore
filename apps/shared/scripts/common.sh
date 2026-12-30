@@ -48,8 +48,40 @@ install_default() {
 backup_dir="${ARMILORE_BACKUP_DIR}"
 prepare_backup() {
     umask 077
-    mkdir -p "$backup_dir"
+    [[ ! -L "$backup_dir" ]] || return 1
+    mkdir -p "$backup_dir" || return 1
     stamp=$(date -u +%Y%m%d-%H%M%S-%N)
+}
+
+# Publish the checksum first. A failed or interrupted dump must not become selectable.
+publish_backup() {
+    local dest="$1"
+    [[ -f $dest.part && -s $dest.part && ! -L $dest.part ]] || return 1
+    sha256sum < "$dest.part" | cut -d' ' -f1 > "$dest.sha256.part" || return 1
+    [[ $(stat -c %s "$dest.sha256.part") == 65 ]] || return 1
+    ln -T -- "$dest.sha256.part" "$dest.sha256" || return 1
+    if ! ln -T -- "$dest.part" "$dest"; then
+        rm -f -- "$dest.sha256"
+        return 1
+    fi
+    rm -f -- "$dest.part" "$dest.sha256.part"
+    printf '%s\n' "$dest"
+}
+
+verify_backup() {
+    local file="$1" expected
+    [[ -d $backup_dir && ! -L $backup_dir && -f $file && -s $file && ! -L $file ]] || return 1
+    [[ $(stat -c %u:%a "$file") == 0:600 ]] || return 1
+    [[ -f $file.sha256 && ! -L $file.sha256 && $(stat -c %u:%a "$file.sha256") == 0:600 ]] || {
+        echo "Missing or invalid backup checksum file" >&2
+        return 1
+    }
+    [[ $(stat -c %s "$file.sha256") == 65 ]] || return 1
+    expected=$(<"$file.sha256")
+    [[ $expected =~ ^[0-9a-f]{64}$ && $(sha256sum < "$file" | cut -d' ' -f1) == "$expected" ]] || {
+        echo "Backup checksum mismatch" >&2
+        return 1
+    }
 }
 
 armilore_arch() {
@@ -60,24 +92,13 @@ armilore_arch() {
     esac
 }
 
-# Detects the host's modern Linux package-manager family (`apt` or `dnf`).
-# Explicitly rejects EOL CentOS.
-armilore_pkg_family() {
-    local os_id=""
-    if [[ -r /etc/os-release ]]; then
-        os_id="$(awk -F= '$1=="ID"{gsub(/"|\x27/,"",$2); print tolower($2); exit}' /etc/os-release)"
-    fi
-    if [[ "$os_id" == "centos" ]]; then
-        echo "unsupported"
-        return 0
-    fi
-    if command -v dpkg-query >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
-        echo "apt"
-    elif command -v rpm >/dev/null 2>&1 && command -v dnf >/dev/null 2>&1; then
-        echo "dnf"
-    else
-        echo "unsupported"
-    fi
+armilore_package_manager() {
+    [[ $2 =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+    case "$1:$2." in
+        debian:12.*|debian:13.*|ubuntu:22.04.*|ubuntu:24.04.*|ubuntu:26.04.*) echo apt ;;
+        rocky:9.*|rocky:10.*|almalinux:9.*|almalinux:10.*|opencloudos:9.*) echo dnf ;;
+        *) return 1 ;;
+    esac
 }
 
 armilore_download_url() {
@@ -170,29 +191,3 @@ armilore_ensure_pie() (
     chmod 755 "$tmp_pie"
     mv -f "$tmp_pie" "$pie_bin"
 )
-
-# Ensures minimal build toolchain for PIE when compiling source-only Packagist extensions.
-armilore_ensure_build_tools() {
-    if command -v gcc >/dev/null 2>&1 && command -v make >/dev/null 2>&1 && command -v autoconf >/dev/null 2>&1; then
-        return 0
-    fi
-    echo "Installing minimal C build tools (gcc/make/autoconf) for PIE extension compilation..."
-    case "$(armilore_pkg_family)" in
-        apt)
-            apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential autoconf pkg-config git unzip
-            ;;
-        dnf)
-            dnf install -y gcc gcc-c++ make autoconf automake libtool pkgconf-pkg-config git unzip
-            ;;
-        *)
-            echo "Please install gcc, make, and autoconf on a supported apt/dnf Linux distribution." >&2
-            exit 1
-            ;;
-    esac
-}
-
-newer_version() {
-    [[ $1 =~ ^[0-9]+(\.[0-9]+)*$ && $2 =~ ^[0-9]+(\.[0-9]+)*$ && $1 != "$2" ]] &&
-        [[ $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1) == "$2" ]]
-}

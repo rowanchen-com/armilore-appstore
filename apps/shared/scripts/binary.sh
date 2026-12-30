@@ -9,11 +9,17 @@ esac
 
 mongo_platform() (
     source /etc/os-release
-    case "$ID:$VERSION_ID" in
-        ubuntu:22.04|ubuntu:24.04) printf 'ubuntu%s' "${VERSION_ID/./}" ;;
-        debian:12) echo debian12 ;;
-        rocky:9.*|almalinux:9.*|rhel:9.*)
-            (( ${VERSION_ID#*.} >= 3 )) || exit 2
+    case "${ID,,}:$VERSION_ID" in
+        ubuntu:22.04|ubuntu:22.04.*) echo ubuntu2204 ;;
+        ubuntu:24.04|ubuntu:24.04.*) echo ubuntu2404 ;;
+        debian:12|debian:12.*) echo debian12 ;;
+        rocky:9.*|almalinux:9.*)
+            local minor="${VERSION_ID#*.}"
+            minor="${minor%%.*}"
+            [[ $minor =~ ^[0-9]+$ ]] && (( 10#$minor >= 3 )) || {
+                echo "MongoDB requires Rocky Linux or AlmaLinux 9.3 or later in the 9.x series" >&2
+                exit 2
+            }
             echo rhel93 ;;
         *) echo "Unsupported MongoDB distribution $ID $VERSION_ID" >&2; exit 2 ;;
     esac
@@ -28,11 +34,15 @@ runtime_preflight() {
     target="$arch"
     case "$product" in
         mongodb)
+            [[ ${ARG_CACHE_SIZE_GB:-auto} =~ ^(auto|0\.25|0\.5|1|2|4|8|16)$ ]] || exit 2
             target="$arch-$(mongo_platform)"
             if [[ $arch == amd64 ]] && ! grep -qw avx /proc/cpuinfo; then echo "MongoDB requires AVX" >&2; exit 2; fi
             binary_record "mongosh-$arch" >/dev/null ;;
         clickhouse)
             if (( !existing )); then
+                [[ ${ARG_MAX_MEMORY_MB:-auto} =~ ^(auto|256|512|1024|2048|4096|8192)$ ]] || exit 2
+                [[ ${ARG_MAX_THREADS:-auto} =~ ^(auto|1|2|4|8|16|32)$ ]] || exit 2
+                [[ ${ARG_LOG_LEVEL:-information} =~ ^(error|warning|information|debug)$ ]] || exit 2
                 tcp="${ARG_TCP_PORT:-9000}"
                 [[ $tcp =~ ^[1-9][0-9]{0,4}$ && $tcp != "$port" ]] && (( tcp <= 65535 )) || exit 2
                 if command -v ss >/dev/null && [[ -n $(ss -H -ltn "sport = :$tcp") ]]; then
@@ -42,6 +52,8 @@ runtime_preflight() {
             fi ;;
         opensearch|elasticsearch)
             if (( !existing )); then
+                [[ ${ARG_CLUSTER_NAME:-armilore-$product} =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$ ]] || exit 2
+                [[ ${ARG_NODE_NAME:-local} =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$ ]] || exit 2
                 heap="${ARG_HEAP:-1024}"
                 [[ $heap =~ ^[1-9][0-9]{2,4}$ ]] && (( heap >= 512 && heap <= 31744 )) || exit 2
                 if [[ $product == opensearch && ${ARG_ACCESS:-} != local-trusted ]]; then
@@ -96,8 +108,8 @@ search_init() {
     sed -i "s|file=logs/|file=$service_dir/logs/|g; s|^-XX:HeapDumpPath=data$|-XX:HeapDumpPath=$data|; s|^-XX:ErrorFile=logs/|-XX:ErrorFile=$service_dir/logs/|" "$conf/search/jvm.options"
     printf '%s\n' "-Xms${heap}m" "-Xmx${heap}m" > "$conf/search/jvm.options.d/heap.options"
     cat > "$conf/search/$product.yml" <<EOF
-cluster.name: armilore-$product
-node.name: local
+cluster.name: "${ARG_CLUSTER_NAME:-armilore-$product}"
+node.name: "${ARG_NODE_NAME:-local}"
 path.data: $data
 path.logs: $service_dir/logs
 network.host: 127.0.0.1
@@ -129,6 +141,11 @@ runtime_init() {
             cat > "$conf/mongod.conf" <<EOF
 storage:
   dbPath: $data
+EOF
+            if [[ ${ARG_CACHE_SIZE_GB:-auto} != auto ]]; then
+                printf '  wiredTiger:\n    engineConfig:\n      cacheSizeGB: %s\n' "$ARG_CACHE_SIZE_GB" >> "$conf/mongod.conf"
+            fi
+            cat >> "$conf/mongod.conf" <<EOF
 net:
   bindIp: 127.0.0.1
   port: $port
@@ -140,12 +157,18 @@ EOF
             (umask 077; printf '%s\n' "$password" > "$conf/admin.password")
             mongo_init=1 ;;
         clickhouse)
-            local hash
+            local hash limits=""
+            if [[ ${ARG_MAX_MEMORY_MB:-auto} != auto ]]; then
+                limits+="<max_memory_usage>$((ARG_MAX_MEMORY_MB * 1024 * 1024))</max_memory_usage>"
+            fi
+            if [[ ${ARG_MAX_THREADS:-auto} != auto ]]; then
+                limits+="<max_threads>$ARG_MAX_THREADS</max_threads>"
+            fi
             hash="$(printf '%s' "$password" | sha256sum | cut -d' ' -f1)"
             (umask 077; printf 'user = "default:%s"\n' "$password" > "$conf/client.curl")
             cat > "$conf/config.xml" <<EOF
 <clickhouse>
-  <logger><level>information</level><console>true</console></logger>
+  <logger><level>${ARG_LOG_LEVEL:-information}</level><console>true</console></logger>
   <path>$data/</path><tmp_path>$data/tmp/</tmp_path>
   <user_files_path>$data/user_files/</user_files_path>
   <format_schema_path>$data/format_schemas/</format_schema_path>
@@ -158,7 +181,7 @@ EOF
 EOF
             cat > "$conf/users.xml" <<EOF
 <clickhouse>
-  <profiles><default/></profiles>
+  <profiles><default>$limits</default></profiles>
   <users><default>
     <password_sha256_hex>$hash</password_sha256_hex>
     <networks><ip>127.0.0.1</ip></networks>
@@ -216,6 +239,7 @@ runtime_ready() {
 runtime_action() {
     case "$1" in
         backup) service_backup ;;
+        restore) service_restore ;;
         stats)
             case "$product" in
                 mongodb) mongo_query 'printjson(admin.runCommand({listDatabases:1}));' ;;

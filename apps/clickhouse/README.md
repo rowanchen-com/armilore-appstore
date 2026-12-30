@@ -1,15 +1,15 @@
 # ClickHouse
 
-官方 LTS 包，支持本机 HTTP 和原生 TCP，启用 default 账号密码。
+Upstream LTS binary with loopback HTTP, native TCP and password authentication for default.
 
-## 独立安装
+## Standalone installation
 
-默认版本 `26.8.77.10` · `127.0.0.1:8123` · `armilore-clickhouse.service`
+Default version `26.8.77.10` · `127.0.0.1:8123` · `armilore-clickhouse.service`
 
-原生 TCP 默认使用 9000，HTTP 默认使用 8123，两个端口必须不同。
+The native TCP port defaults to 9000. Choose a different port for HTTP, which defaults to 8123.
 
-## 维护
+## Maintenance
 
-停机备份包含数据、配置和凭据。请保护备份目录。恢复时填写任务输出的同版本归档文件名，保留旁边的 .sha256 校验文件。
+The offline archive includes data, configuration and credentials. Keep it private. Restore using the matching version and the filename from the backup log. Keep the adjacent .sha256 file.
 
-卸载保留数据和配置。保留数据后应重装原版本并沿用原凭据。 `<root>/server/clickhouse/`
+Uninstalling keeps data and configuration. Reinstall the retained version using the original credentials. `<root>/server/clickhouse/`

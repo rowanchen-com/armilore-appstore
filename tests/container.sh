@@ -10,17 +10,47 @@ export PATH="$root/bin:$PATH"
 cat > "$root/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+state=running
+if [[ -e "$ARMILORE_ROOT/stopped" ]]; then state=created; fi
 case "$*" in
     inspect*)
         test -f "$ARMILORE_ROOT/current" || exit 1
-        if [[ "$*" == *State.Running* ]]; then echo true
+        if [[ "$*" == *'{{.Id}}|{{.State.Status}}|'* ]]; then
+            if [[ ${FAIL:-} == state && -f "$ARMILORE_ROOT/docker/apps/dbx/.env.next" ]]; then state=exited; fi
+            printf '%s|%s|armilore-dbx' "$(cat "$ARMILORE_ROOT/cid")" "$state"
+            if [[ "$*" == *StartedAt* ]]; then printf '|2026-01-01T00:00:00Z'; fi
+            printf '\n'
+        elif [[ "$*" == *State.Running* ]]; then
+            if [[ $state == running ]]; then echo true; else echo false; fi
+        elif [[ "$*" == *State.Health* ]]; then
+            if [[ $state == running ]]; then echo "running healthy"; else echo "$state "; fi
+        elif [[ "$*" == *State.Status* ]]; then echo "$state"
+        elif [[ "$*" == *'{{.Id}}'* ]]; then
+            cat "$ARMILORE_ROOT/cid"
+        elif [[ "$*" == *'{{.Image}}'* ]]; then
+            printf 'sha256:%064d\n' "$(tr -d '.' < "$ARMILORE_ROOT/current" | sed 's/^0*//')"
         elif [[ "$*" == *com.docker.compose.project* ]]; then echo armilore-dbx
         else echo "dbx:$(cat "$ARMILORE_ROOT/current")"; fi ;;
+    "image inspect --format {{.Id}} dbx:"*) printf 'sha256:%064d\n' "$(echo "$*" | sed -e 's/^.*dbx:0*//' -e 's/\.//g')" ;;
     *"config --images"*) echo "dbx:$(sed -n 's/^APP_IMAGE_TAG=//p' "$ARMILORE_ROOT/docker/apps/dbx/.env.next")" ;;
     *"config -q"*) [[ ${FAIL:-} != config ]] ;;
-    *" pull") [[ ${FAIL:-} != pull ]] ;;
+    *" pull")
+        if [[ ${FAIL:-} == edit ]]; then
+            printf '# admin edit\n' >> "$ARMILORE_ROOT/docker/apps/dbx/.env"
+        fi
+        [[ ${FAIL:-} != pull ]] ;;
     *" up "*)
         if [[ "$*" == *--env-file* && ${FAIL:-} == up ]]; then exit 42; fi
+        if [[ "$*" == *--env-file* && ${FAIL:-} == interrupt ]]; then exit 143; fi
+        if [[ "$*" == *--no-start* ]]; then
+            touch "$ARMILORE_ROOT/stopped"
+        else
+            rm -f "$ARMILORE_ROOT/stopped"
+        fi
+        seq_id=0
+        if [[ -s "$ARMILORE_ROOT/seq" ]]; then seq_id="$(cat "$ARMILORE_ROOT/seq")"; fi
+        printf '%d\n' "$((seq_id+1))" > "$ARMILORE_ROOT/seq"
+        printf '%064d\n' "$((seq_id+1))" > "$ARMILORE_ROOT/cid"
         file="$ARMILORE_ROOT/docker/apps/dbx/.env"
         if [[ "$*" == *--env-file* ]]; then file="$file.next"; fi
         sed -n 's/^APP_IMAGE_TAG=//p' "$file" > "$ARMILORE_ROOT/current" ;;
@@ -43,6 +73,54 @@ for step in config pull up; do
 done
 ARG_TAG=0.6.86 bash run.sh upgrade
 test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+# Rebuild is tied to the reviewed container and preserves the previous
+# deployment when the image has not changed.
+export ARMILORE_REBUILD_CONTAINER="$(cat "$root/cid")" ARMILORE_REBUILD_TAG=0.6.86 ARMILORE_REBUILD_STATE=running
+previous="$(cat "$dir/.armilore-previous/image.id")"
+if FAIL=state ARMILORE_PULL_IMAGE=1 bash run.sh rebuild; then exit 1; fi
+test "$(cat "$root/cid")" = "$ARMILORE_REBUILD_CONTAINER"
+if FAIL=edit ARMILORE_PULL_IMAGE=1 bash run.sh rebuild; then exit 1; fi
+grep -Fxq '# admin edit' "$dir/.env"
+test "$(cat "$root/cid")" = "$ARMILORE_REBUILD_CONTAINER"
+FAIL=pull bash run.sh rebuild
+test "$(cat "$root/cid")" != "$ARMILORE_REBUILD_CONTAINER"
+if bash run.sh rebuild; then exit 1; fi
+ARMILORE_REBUILD_CONTAINER="$(cat "$root/cid")"
+if FAIL=up bash run.sh rebuild; then exit 1; fi
+test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(cat "$dir/.armilore-previous/image.id")" = "$previous"
+test ! -e "$dir/.env.next"
+test ! -e "$dir/docker-compose.override.next.yml"
+ARMILORE_REBUILD_CONTAINER="$(cat "$root/cid")"
+if transcript="$(FAIL=interrupt bash run.sh rebuild)"; then exit 1; fi
+grep -Fxq '[rollback] restored' <<<"$transcript"
+test "$(cat "$dir/.armilore-previous/image.id")" = "$previous"
+# The container was removed outside Armilore. Restore it from current files.
+ARMILORE_REBUILD_STATE=absent
+rm -f "$root/current" "$root/cid"
+if FAIL=edit ARMILORE_PULL_IMAGE=1 ARMILORE_REBUILD_CONTAINER=absent bash run.sh rebuild; then exit 1; fi
+test ! -e "$root/cid"
+ARMILORE_REBUILD_CONTAINER=absent bash run.sh rebuild
+test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(cat "$dir/.armilore-previous/image.id")" = "$previous"
+export ARMILORE_ROLLBACK_IMAGE="$(printf 'sha256:%064d' 685)" ARMILORE_ROLLBACK_TAG=0.6.85
+test "$(cat "$dir/.armilore-previous/image.id")" = "$ARMILORE_ROLLBACK_IMAGE"
+if ARMILORE_ROLLBACK_TAG=0.6.86 bash run.sh rollback; then exit 1; fi
+test "$(bash run.sh detect)" = $'running\t0.6.86\t'
 bash run.sh rollback
 test "$(bash run.sh detect)" = $'running\t0.6.85\t'
+# A data rollback must not start the old application before its archive is restored.
+ARMILORE_ROLLBACK_IMAGE="$(printf 'sha256:%064d' 686)" ARMILORE_ROLLBACK_TAG=0.6.86 ARMILORE_ROLLBACK_STOPPED=1 bash run.sh rollback
+test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+cid="$(cat "$root/cid")"
+export ARMILORE_UPGRADE_STARTED=2026-01-01T00:00:00Z
+if ARMILORE_UPGRADE_STARTED=earlier ARMILORE_UPGRADE_CONTAINER="$cid" ARG_TAG=0.6.87 bash run.sh upgrade; then exit 1; fi
+if ARMILORE_UPGRADE_CONTAINER="$(printf '%064d' 9000)" ARG_TAG=0.6.87 bash run.sh upgrade; then exit 1; fi
+test "$(cat "$root/cid")" = "$cid"
+test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+if transcript="$(FAIL=up ARMILORE_UPGRADE_CONTAINER="$cid" ARG_TAG=0.6.87 bash run.sh upgrade)"; then exit 1; fi
+grep -Fxq '[rollback] stopped' <<<"$transcript"
+test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+ARMILORE_UPGRADE_CONTAINER="$(cat "$root/cid")" ARG_TAG=0.6.87 bash run.sh upgrade
+test "$(bash run.sh detect)" = $'running\t0.6.87\t'
 echo "Container lifecycle passed"
