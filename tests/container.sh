@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -eu
+set -euE
+trap 'echo "Container lifecycle assertion failed on line $LINENO" >&2' ERR
 cd "$(dirname "$0")/../apps/dbx"
 root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
@@ -67,14 +68,14 @@ for step in config pull up; do
     test ! -e "$dir/docker-compose.yml"
 done
 ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null
-test "$(bash run.sh detect)" = $'running\t0.6.85\t'
+test "$(bash run.sh detect)" = $'running\t0.6.85'
 for step in config pull up; do
     if FAIL="$step" ARG_TAG=0.6.86 bash run.sh upgrade; then exit 1; fi
     grep -q '^APP_IMAGE_TAG=0.6.85$' "$dir/.env"
-    test "$(bash run.sh detect)" = $'running\t0.6.85\t'
+    test "$(bash run.sh detect)" = $'running\t0.6.85'
 done
 ARG_TAG=0.6.86 bash run.sh upgrade
-test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(bash run.sh detect)" = $'running\t0.6.86'
 # Rebuild is tied to the reviewed container and preserves the previous
 # deployment when the image has not changed.
 export ARMILORE_REBUILD_CONTAINER="$(cat "$root/cid")" ARMILORE_REBUILD_TAG=0.6.86 ARMILORE_REBUILD_STATE=running
@@ -89,7 +90,7 @@ test "$(cat "$root/cid")" != "$ARMILORE_REBUILD_CONTAINER"
 if bash run.sh rebuild; then exit 1; fi
 ARMILORE_REBUILD_CONTAINER="$(cat "$root/cid")"
 if FAIL=up bash run.sh rebuild; then exit 1; fi
-test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(bash run.sh detect)" = $'running\t0.6.86'
 test "$(cat "$dir/.armilore-previous/image.id")" = "$previous"
 test ! -e "$dir/.env.next"
 test ! -e "$dir/docker-compose.override.next.yml"
@@ -103,26 +104,26 @@ rm -f "$root/current" "$root/cid"
 if FAIL=edit ARMILORE_PULL_IMAGE=1 ARMILORE_REBUILD_CONTAINER=absent bash run.sh rebuild; then exit 1; fi
 test ! -e "$root/cid"
 ARMILORE_REBUILD_CONTAINER=absent bash run.sh rebuild
-test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(bash run.sh detect)" = $'running\t0.6.86'
 test "$(cat "$dir/.armilore-previous/image.id")" = "$previous"
 export ARMILORE_ROLLBACK_IMAGE="$(printf 'sha256:%064d' 685)" ARMILORE_ROLLBACK_TAG=0.6.85
 test "$(cat "$dir/.armilore-previous/image.id")" = "$ARMILORE_ROLLBACK_IMAGE"
 if ARMILORE_ROLLBACK_TAG=0.6.86 bash run.sh rollback; then exit 1; fi
-test "$(bash run.sh detect)" = $'running\t0.6.86\t'
+test "$(bash run.sh detect)" = $'running\t0.6.86'
 bash run.sh rollback
-test "$(bash run.sh detect)" = $'running\t0.6.85\t'
+test "$(bash run.sh detect)" = $'running\t0.6.85'
 # A data rollback must not start the old application before its archive is restored.
 ARMILORE_ROLLBACK_IMAGE="$(printf 'sha256:%064d' 686)" ARMILORE_ROLLBACK_TAG=0.6.86 ARMILORE_ROLLBACK_STOPPED=1 bash run.sh rollback
-test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+test "$(bash run.sh detect)" = $'stopped\t0.6.86'
 cid="$(cat "$root/cid")"
 export ARMILORE_UPGRADE_STARTED=2026-01-01T00:00:00Z
 if ARMILORE_UPGRADE_STARTED=earlier ARMILORE_UPGRADE_CONTAINER="$cid" ARG_TAG=0.6.87 bash run.sh upgrade; then exit 1; fi
 if ARMILORE_UPGRADE_CONTAINER="$(printf '%064d' 9000)" ARG_TAG=0.6.87 bash run.sh upgrade; then exit 1; fi
 test "$(cat "$root/cid")" = "$cid"
-test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+test "$(bash run.sh detect)" = $'stopped\t0.6.86'
 if transcript="$(FAIL=up ARMILORE_UPGRADE_CONTAINER="$cid" ARG_TAG=0.6.87 bash run.sh upgrade)"; then exit 1; fi
 grep -Fxq '[rollback] stopped' <<<"$transcript"
-test "$(bash run.sh detect)" = $'stopped\t0.6.86\t'
+test "$(bash run.sh detect)" = $'stopped\t0.6.86'
 ARMILORE_UPGRADE_CONTAINER="$(cat "$root/cid")" ARG_TAG=0.6.87 bash run.sh upgrade
-test "$(bash run.sh detect)" = $'running\t0.6.87\t'
+test "$(bash run.sh detect)" = $'running\t0.6.87'
 echo "Container lifecycle passed"
