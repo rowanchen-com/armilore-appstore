@@ -51,13 +51,8 @@ case "$PRODUCT" in
         DESTDIR="$WORK/destdir" ninja -C build install
         "$stage/bin/postgres" --version | grep -F "PostgreSQL) $VERSION"
         build_pg_modules ;;
-    redis|valkey)
-        if [[ $PRODUCT == redis ]]; then
-            url="https://download.redis.io/releases/redis-$VERSION.tar.gz"
-        else
-            url="https://codeload.github.com/valkey-io/valkey/tar.gz/refs/tags/$VERSION"
-        fi
-        fetch_source "$url" "$SOURCE_SHA256"
+    redis)
+        fetch_source "https://download.redis.io/releases/redis-$VERSION.tar.gz" "$SOURCE_SHA256"
         cd "$PRODUCT-$VERSION"
         make -j"$jobs" BUILD_TLS=yes USE_SYSTEMD=yes
         make BUILD_TLS=yes USE_SYSTEMD=yes PREFIX="$stage" install

@@ -1,4 +1,4 @@
-Application icons for mariadb, percona, postgresql, redis, valkey, memcached, mongodb, clickhouse, elasticsearch, opensearch adapted from AcePanel web/src/assets/icons/app. Product marks belong to their respective owners.
+Application icons for mariadb, postgresql, redis, memcached, mongodb adapted from AcePanel web/src/assets/icons/app. Product marks belong to their respective owners.
 
 Copyright (c) 2022-2027, AcePanel contributors
 

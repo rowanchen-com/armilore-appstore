@@ -11,9 +11,13 @@ compatibility:
   platforms:
     - { id: ubuntu, series: "22.04" }
     - { id: ubuntu, series: "24.04" }
+    - { id: ubuntu, series: "26.04" }
     - { id: debian, series: "12", arch: amd64 }
+    - { id: debian, series: "13", arch: amd64 }
     - { id: rocky, series: "9", min_version: "9.3" }
+    - { id: rocky, series: "10" }
     - { id: almalinux, series: "9", min_version: "9.3" }
+    - { id: almalinux, series: "10" }
 lifecycle:
   verify: installed
   rollback: automatic

@@ -11,34 +11,15 @@ opts=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DINSTALL_LAYO
 case "$PRODUCT" in
     mysql)
         fetch_source "https://cdn.mysql.com/Downloads/MySQL-$series/mysql-$VERSION.tar.gz" "$SOURCE_SHA256"
-        if [[ $series == 8.0 ]]; then
-            fetch_source "https://archives.boost.io/release/1.77.0/source/boost_1_77_0.tar.bz2" "fc9f85fc030e233142908241af7a846e60630aa7388de9a5fafb1f3a26840854"
-            opts+=("-DWITH_BOOST=$WORK/src/boost_1_77_0")
-        fi
-        opts+=(-DWITH_ROUTER=OFF -DWITH_MYSQLX=OFF) ;;
+        # MySQL 8.4 requires a newer zlib than EL 9 provides.
+        opts+=(-DWITH_ROUTER=OFF -DWITH_MYSQLX=OFF -DWITH_ZLIB=bundled) ;;
     mariadb)
         fetch_source "https://archive.mariadb.org/mariadb-$VERSION/source/mariadb-$VERSION.tar.gz" "$SOURCE_SHA256"
         opts+=(-DWITH_ZLIB=system -DWITHOUT_TOKUDB=ON -DWITHOUT_ROCKSDB=ON -DWITH_WSREP=OFF -DWITH_PCRE=system) ;;
-    percona)
-        case "$VERSION" in
-            8.4.13) revision=13 ;;
-            *) echo "Missing Percona release revision" >&2; exit 2 ;;
-        esac
-        fetch_source "https://downloads.percona.com/downloads/Percona-Server-$series/Percona-Server-$VERSION-$revision/source/tarball/percona-server-$VERSION-$revision.tar.gz" "$SOURCE_SHA256"
-        opts+=(-DWITH_ROUTER=OFF -DWITH_MYSQLX=OFF -DWITHOUT_ROCKSDB=ON) ;;
     *) exit 2 ;;
 esac
-case "$PRODUCT" in
-    mysql) sources=(mysql-*/CMakeLists.txt) ;;
-    mariadb) sources=(mariadb-*/CMakeLists.txt) ;;
-    percona) sources=(*/CMakeLists.txt) ;;
-esac
+sources=("$PRODUCT"-*/CMakeLists.txt)
 [[ ${#sources[@]} == 1 && -f ${sources[0]} ]]
-# EL 9 ships zlib 1.2.11. MySQL 8.4 and its Percona fork need at least
-# 1.2.13, included in their checksum-pinned source archives.
-if [[ $PRODUCT == mysql || $PRODUCT == percona ]]; then
-    opts+=(-DWITH_ZLIB=bundled)
-fi
 # Use the compilers installed by build_deps. Otherwise MySQL probes a separate
 # /opt/rh toolset on EL 9 before checking the actual compiler versions.
 opts+=("-DCMAKE_C_COMPILER=${CC:-gcc}" "-DCMAKE_CXX_COMPILER=${CXX:-g++}")

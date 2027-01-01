@@ -1,3 +1,0 @@
-version: "0.6.85"
-image: "t8y2/dbx:0.6.85"
-files: ["docker-compose.yml"]

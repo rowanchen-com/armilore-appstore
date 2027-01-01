@@ -1,6 +1,6 @@
 # DBX
 
-Deploy a database client via Docker Compose. The default listener is `127.0.0.1:4224` and persistent data lives in `docker/apps/dbx/`.
+Docker Compose deploys the database client from `t8y2/dbx:0.6.86`. The default listener is `127.0.0.1:4224` and persistent data lives in `docker/apps/dbx/`.
 
 ## Usage
 

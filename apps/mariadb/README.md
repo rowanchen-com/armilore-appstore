@@ -4,7 +4,9 @@ Quick install uses a verified package with bundled libraries on supported system
 
 ## Standalone installation
 
-Default version `11.8.10` · `127.0.0.1:3306` · `armilore-mariadb.service`
+Default version `11.8.10` (LTS) · `127.0.0.1:3306` · `armilore-mariadb.service`
+
+New installations can also select the rolling release `13.1.2`.
 
 The local administrator connects over a dedicated socket. Give each SQL server a separate port and data directory.
 

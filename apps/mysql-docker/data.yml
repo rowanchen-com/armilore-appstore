@@ -1,6 +1,6 @@
 schema_version: 1
 id: mysql-docker
-name: MySQL (Docker)
+name: MySQL
 version: "8.4.13"
 group: database
 kind: container
@@ -13,13 +13,13 @@ lifecycle:
   rollback: automatic_and_manual
   upgrade_scope: series
 homepage: "https://www.mysql.com/"
-description: {"zh-CN":"容器化多实例 MySQL 数据库（端口与数据完全隔离，可与原生 MariaDB / 其他数据库自由共存）","en":"Containerized multi-instance MySQL database. Fully isolated ports & data; coexists freely with native MariaDB or other DB instances."}
+description: {"zh-CN":"通过 Docker Compose 部署 MySQL。每个实例使用独立的数据目录和宿主机端口。","en":"Deploy MySQL with Docker Compose. Each instance uses its own data directory and host port."}
 capabilities: [container, container.rebuild, container.upgrade_backup, database.sql]
 mounts:
-  - host: ${ARMILORE_ROOT}/docker/apps/mysql-docker/data
+  - host: ${ARMILORE_ROOT}/docker/apps/mysql/data
     container: /var/lib/mysql
     description: {"zh-CN":"MySQL 数据文件持久化目录","en":"MySQL persistent data directory"}
-  - host: ${ARMILORE_ROOT}/docker/apps/mysql-docker/conf
+  - host: ${ARMILORE_ROOT}/docker/apps/mysql/conf
     container: /etc/mysql/conf.d
     description: {"zh-CN":"自定义 my.cnf 配置片段目录","en":"Custom my.cnf configuration directory"}
 actions:

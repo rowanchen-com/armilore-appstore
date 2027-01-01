@@ -1,6 +1,6 @@
 # DBX
 
-通过 Docker Compose 部署数据库管理客户端。默认仅监听 `127.0.0.1:4224`，数据目录位于 `docker/apps/dbx/`。
+通过 Docker Compose 使用 `t8y2/dbx:0.6.86` 部署数据库管理客户端。默认仅监听 `127.0.0.1:4224`，数据目录位于 `docker/apps/dbx/`。
 
 ## 使用说明
 

@@ -2,7 +2,7 @@
 source ../shared/scripts/service.sh
 case "$product" in
     memcached) default_port=11211; executable=bin/memcached ;;
-    redis|valkey) default_port=6379; executable="bin/$product-server" ;;
+    redis) default_port=6379; executable="bin/$product-server" ;;
     *) exit 2 ;;
 esac
 runtime_preflight() {
@@ -54,7 +54,7 @@ EOF
 cache_cli() {
     local pass
     pass="$(awk '$1 == "requirepass" {gsub(/"/,"",$2); pw=$2} END{print pw}' "$conf/$product.conf")"
-    REDISCLI_AUTH="$pass" VALKEYCLI_AUTH="$pass" timeout 8 "$runtime/bin/$product-cli" --raw \
+    REDISCLI_AUTH="$pass" timeout 8 "$runtime/bin/$product-cli" --raw \
         -h 127.0.0.1 -p "$(<"$port_file")" "$@"
 }
 runtime_configure() {

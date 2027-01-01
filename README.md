@@ -22,7 +22,7 @@
 
 `armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same dependency lists and recipes as local installations.
 
-Supported hosts (amd64 and arm64) include Debian 12/13, Ubuntu 22.04/24.04/26.04 LTS, Rocky Linux 9/10, AlmaLinux 9/10 and OpenCloudOS 9. New Nginx, PHP, MySQL, MariaDB and Percona packages are built on AlmaLinux 9 and require glibc 2.34 or later. SQL automatic mode falls back to a source build when a compatible archive is missing. Rebuild both SQL architectures before switching the live catalog. See [MongoDB](apps/mongodb/README.md) for its platform list.
+Supported hosts (amd64 and arm64) include Debian 12/13, Ubuntu 22.04/24.04/26.04 LTS, Rocky Linux 9/10, AlmaLinux 9/10 and OpenCloudOS 9. New Nginx, PHP, MySQL and MariaDB packages are built on AlmaLinux 9 and require glibc 2.34 or later. SQL automatic mode falls back to a source build when a compatible archive is missing. Rebuild both SQL architectures before switching the live catalog. See [MongoDB](apps/mongodb/README.md) for its platform list.
 
 For PHP source builds and extensions, the recipes use EPEL on Rocky Linux and AlmaLinux, or EPOL on OpenCloudOS 9. They install the extra repository package if it is missing. CRB is enabled only for the dependency transaction on Rocky Linux and AlmaLinux.
 
@@ -48,13 +48,13 @@ Declare `restore.archive` as a required text field. Start its filename `pattern`
 |---|---|---|---|
 | **Web server** | `nginx` | `standalone` | Build locally by default, with optional prebuilt packages |
 | **Runtimes** | `php` | `standalone` | `8.2.37`, `8.3.38`, `8.4.29` (default), `8.5.14`, `8.6.1` — Multi-version standalone PHP-FPM + official PIE installer |
-| **Databases** | `mysql` | `standalone` | 8.4.13 by default. Standalone versions also include 8.0.46 and 9.7.4 |
-| **Databases** | `mariadb`, `percona` | `standalone` | Prefer portable Armilore packages, compile if absent |
+| **Databases** | `mysql` | `standalone` | `8.4.13` (8.4 LTS) |
+| **Databases** | `mariadb` | `standalone` | `11.4.14`, `11.8.10` (default, LTS), `12.3.4`, `13.1.2` |
 | **Databases** | `postgresql` | `standalone` | Meson build with optional extensions and per-database restore |
-| **Caches** | `redis`, `valkey`, `memcached` | `standalone` | Source builds with local access |
-| **Databases and search** | `mongodb`, `clickhouse`, `opensearch`, `elasticsearch` | `standalone` | Verified upstream archives selected by platform |
-| **Databases** | `mysql-docker` | `container` | `8.4.13` (default), `8.0.46` — Multi-instance MySQL containers under `<root>/docker/apps/mysql-docker/` |
-| **Containers** | `dbx` | `container` | `0.6.85` (default) — Web database management client under `<root>/docker/apps/dbx/` |
+| **Caches** | `redis`, `memcached` | `standalone` | Source builds with local access |
+| **Databases** | `mongodb` | `standalone` | `9.0.9`, verified upstream archives selected by platform |
+| **Databases** | [MySQL](apps/mysql-docker/README.md) | `container` | `8.4.13` with multiple instances supported. Default directory `<root>/docker/apps/mysql/` |
+| **Containers** | `dbx` | `container` | `0.6.86` (default) — Web database management client under `<root>/docker/apps/dbx/` |
 
 ---
 
@@ -66,7 +66,7 @@ Package manifests use `${ARMILORE_ROOT}` (default `/opt/armilore`), expanded dyn
 /opt/armilore/
 ├── panel/          # Panel core (armilore, conf/, data/, appstore/, tmp/, tools/pie, logs/)
 ├── server/         # Standalone native services (nginx/, php/<version>/, acme/, htpasswd/)
-├── docker/         # Docker workloads (apps/<id>/ and compose/<name>/)
+├── docker/         # Docker workloads (apps/<instance>/ and compose/<name>/)
 ├── sites/          # Website document roots
 └── backup/         # Backup archives
 ```

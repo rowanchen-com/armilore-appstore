@@ -4,7 +4,9 @@ Quick install uses a verified package with bundled libraries on supported system
 
 ## Standalone installation
 
-Default version `8.4.13` · `127.0.0.1:3306` · `armilore-mysql.service`
+Available version `8.4.13` (8.4 LTS) · `127.0.0.1:3306` · `armilore-mysql.service`
+
+The catalog tracks three-part releases in the 8.4 LTS series.
 
 The local administrator connects over a dedicated socket. Give each SQL server a separate port and data directory.
 

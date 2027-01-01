@@ -25,7 +25,7 @@ jobs:
 
       - name: Verify standalone release metadata
         run: |
-          for product in nginx php mysql mariadb percona; do
+          for product in nginx php mysql mariadb; do
             cargo run --locked --quiet -- --matrix "$product" --require-source --select all apps
           done
 

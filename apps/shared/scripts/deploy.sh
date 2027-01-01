@@ -88,8 +88,8 @@ deployment_swap() {
     done
 }
 
-# ClickHouse uses internal data/ -> store/ links. Keep the link, never
-# follow it into a backup, and reject targets outside this service's data.
+# Preserve internal symlinks without following them during backup.
+# Reject links that point outside this service's data directory.
 deployment_validate_links() {
     local base="$1" final="$2" link target resolved
     local links

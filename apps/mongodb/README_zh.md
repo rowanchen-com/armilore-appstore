@@ -6,7 +6,11 @@
 
 默认版本 `9.0.9` · `127.0.0.1:27017` · `armilore-mongodb.service`
 
-支持 Ubuntu 22.04 和 24.04、Rocky Linux 及 AlmaLinux 的 9.x 系列（从 9.3 起），以及 Debian 12（仅 amd64）。x86_64 需要 AVX。软件包自带 mongosh。
+- Ubuntu 22.04、24.04 和 26.04（amd64、arm64）
+- Debian 12 和 13（仅 amd64）
+- Rocky Linux 和 AlmaLinux 的 9.x（从 9.3 起）及 10.x 系列（amd64、arm64）
+
+x86_64 需要 AVX。软件包自带 mongosh。
 
 ## 维护
 

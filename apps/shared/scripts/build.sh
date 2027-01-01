@@ -2,8 +2,8 @@
 # Return a path relative to the catalog's apps/ directory for both build environments.
 source_recipe() {
     case "$1" in
-        mysql|mariadb|percona) echo shared/scripts/compile-sql.sh ;;
-        postgresql|redis|valkey|memcached) echo shared/scripts/compile-service.sh ;;
+        mysql|mariadb) echo shared/scripts/compile-sql.sh ;;
+        postgresql|redis|memcached) echo shared/scripts/compile-service.sh ;;
         nginx) echo shared/scripts/compile-nginx.sh ;;
         php) echo shared/scripts/compile-php.sh ;;
         *) echo "No source recipe for $1" >&2; return 2 ;;
@@ -68,7 +68,7 @@ build_deps() (
                         rpm+=(openssl-devel 'pkgconfig(zlib)') ;;
                 esac
             done ;;
-        mysql|percona|mariadb)
+        mysql|mariadb)
             apt+=(cmake ninja-build bison libncurses-dev libssl-dev libaio-dev libtirpc-dev libudev-dev
                 libldap-dev libsasl2-dev libkrb5-dev libreadline-dev libcurl4-openssl-dev libxml2-dev
                 libpcre2-dev libnuma-dev zlib1g-dev liblz4-dev libzstd-dev libevent-dev libbz2-dev liblzma-dev libsystemd-dev rpcsvc-proto)
@@ -81,7 +81,7 @@ build_deps() (
                 libicu-dev libcurl4-openssl-dev libsystemd-dev libxml2-dev libxslt1-dev liburing-dev)
             rpm+=(meson ninja-build bison flex gettext readline-devel openssl-devel 'pkgconfig(zlib)' lz4-devel libzstd-devel
                 libicu-devel libcurl-devel systemd-devel libxml2-devel libxslt-devel liburing-devel) ;;
-        redis|valkey) apt+=(libsystemd-dev libssl-dev); rpm+=(systemd-devel openssl-devel) ;;
+        redis) apt+=(libsystemd-dev libssl-dev); rpm+=(systemd-devel openssl-devel) ;;
         memcached) apt+=(libevent-dev libssl-dev libsasl2-dev); rpm+=(libevent-devel openssl-devel cyrus-sasl-devel) ;;
         *) exit 2 ;;
     esac

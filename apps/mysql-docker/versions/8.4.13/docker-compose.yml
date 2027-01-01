@@ -1,7 +1,7 @@
 services:
   mysql:
     image: mysql:${APP_IMAGE_TAG:?Missing image tag}
-    container_name: ${ARMILORE_CONTAINER_NAME:-armilore-mysql-docker}
+    container_name: ${ARMILORE_CONTAINER_NAME:-armilore-mysql}
     restart: unless-stopped
     ports:
       - "${MYSQL_BIND_HOST:-127.0.0.1}:${MYSQL_PORT:-3306}:3306"
