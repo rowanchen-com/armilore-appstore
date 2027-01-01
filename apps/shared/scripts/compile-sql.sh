@@ -6,7 +6,7 @@ prefix="/opt/armilore/server/$PRODUCT"
 stage="$WORK/destdir$prefix"
 series="${VERSION%.*}"
 opts=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DINSTALL_LAYOUT=STANDALONE
-    -DWITH_UNIT_TESTS=OFF -DWITH_SSL=system -DWITH_ZLIB=system -DINSTALL_LIBDIR=lib
+    -DWITH_UNIT_TESTS=OFF -DWITH_SSL=system -DINSTALL_LIBDIR=lib
     -DINSTALL_BINDIR=bin -DINSTALL_SBINDIR=bin -DINSTALL_SCRIPTDIR=scripts)
 case "$PRODUCT" in
     mysql)
@@ -18,7 +18,7 @@ case "$PRODUCT" in
         opts+=(-DWITH_ROUTER=OFF -DWITH_MYSQLX=OFF) ;;
     mariadb)
         fetch_source "https://archive.mariadb.org/mariadb-$VERSION/source/mariadb-$VERSION.tar.gz" "$SOURCE_SHA256"
-        opts+=(-DWITHOUT_TOKUDB=ON -DWITHOUT_ROCKSDB=ON -DWITH_WSREP=OFF -DWITH_PCRE=system) ;;
+        opts+=(-DWITH_ZLIB=system -DWITHOUT_TOKUDB=ON -DWITHOUT_ROCKSDB=ON -DWITH_WSREP=OFF -DWITH_PCRE=system) ;;
     percona)
         case "$VERSION" in
             8.4.13) revision=13 ;;
@@ -34,6 +34,11 @@ case "$PRODUCT" in
     percona) sources=(*/CMakeLists.txt) ;;
 esac
 [[ ${#sources[@]} == 1 && -f ${sources[0]} ]]
+# EL 9 ships zlib 1.2.11. MySQL 8.4 and its Percona fork need at least
+# 1.2.13, included in their checksum-pinned source archives.
+if [[ $PRODUCT == mysql || $PRODUCT == percona ]]; then
+    opts+=(-DWITH_ZLIB=bundled)
+fi
 # Use the compilers installed by build_deps. Otherwise MySQL probes a separate
 # /opt/rh toolset on EL 9 before checking the actual compiler versions.
 opts+=("-DCMAKE_C_COMPILER=${CC:-gcc}" "-DCMAKE_CXX_COMPILER=${CXX:-g++}")
