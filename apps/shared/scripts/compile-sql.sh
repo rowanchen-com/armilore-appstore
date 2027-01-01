@@ -34,6 +34,9 @@ case "$PRODUCT" in
     percona) sources=(*/CMakeLists.txt) ;;
 esac
 [[ ${#sources[@]} == 1 && -f ${sources[0]} ]]
+# Use the compilers installed by build_deps. Otherwise MySQL probes a separate
+# /opt/rh toolset on EL 9 before checking the actual compiler versions.
+opts+=("-DCMAKE_C_COMPILER=${CC:-gcc}" "-DCMAKE_CXX_COMPILER=${CXX:-g++}")
 cmake -G Ninja -S "${sources[0]%/*}" -B "$WORK/build" "${opts[@]}"
 cmake --build "$WORK/build" --parallel "$jobs"
 # Let CMake strip installed binary targets, leaving scripts and symlinks intact.
