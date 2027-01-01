@@ -4,6 +4,8 @@ cd "$(dirname "$0")/../apps/dbx"
 root="$(mktemp -d)"
 trap 'rm -rf -- "$root"' EXIT
 export ARMILORE_ROOT="$root"
+# The panel selects the catalog template and defaults the install tag to its version.
+export ARMILORE_APP_VERSION=0.6.85
 dir="$root/docker/apps/dbx"
 mkdir "$root/bin"
 export PATH="$root/bin:$PATH"
@@ -59,12 +61,12 @@ STUB
 chmod +x "$root/bin/docker"
 test "$(command -v docker)" = "$root/bin/docker"
 for step in config pull up; do
-    if FAIL="$step" bash run.sh install </dev/null; then exit 1; fi
+    if FAIL="$step" ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null; then exit 1; fi
     test "$(bash run.sh detect)" = absent
     test ! -e "$dir/.env"
     test ! -e "$dir/docker-compose.yml"
 done
-bash run.sh install </dev/null
+ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null
 test "$(bash run.sh detect)" = $'running\t0.6.85\t'
 for step in config pull up; do
     if FAIL="$step" ARG_TAG=0.6.86 bash run.sh upgrade; then exit 1; fi
