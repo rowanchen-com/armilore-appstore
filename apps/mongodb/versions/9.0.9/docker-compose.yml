@@ -1,0 +1,22 @@
+services:
+  mongodb:
+    image: mongo:${APP_IMAGE_TAG:?Missing image tag}
+    container_name: ${ARMILORE_CONTAINER_NAME}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    ports:
+      - "${MONGO_BIND_HOST:-127.0.0.1}:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data:/data/db
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/mongo:ro
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/configdb:/data/configdb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_INITDB_ROOT_PASSWORD:?Missing root password}"
+    command: ["mongod", "--config", "/etc/mongo/mongod.conf"]
+    healthcheck:
+      test: ["CMD-SHELL", 'grep -qx mongod /proc/1/comm && mongosh --quiet --eval "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"']
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10

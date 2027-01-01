@@ -1,2 +1,3 @@
 version: "9.0.9"
-files: [sources.ini]
+image: "mongo:9.0.9"
+files: ["docker-compose.yml"]

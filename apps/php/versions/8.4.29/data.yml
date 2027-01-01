@@ -1,2 +1,3 @@
 version: "8.4.29"
-source_sha256: "f9b561a9990affaf48d0bec376a6b8c15c3324db0eac178b2a90a31bd285db47"
+image: "ghcr.io/armilore/php:8.4.29-fpm"
+files: ["docker-compose.yml"]

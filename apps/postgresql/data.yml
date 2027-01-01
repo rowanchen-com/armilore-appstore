@@ -3,23 +3,22 @@ id: postgresql
 name: PostgreSQL
 version: "18.7"
 group: database
-kind: native
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
   upgrade_scope: major
 homepage: "https://www.postgresql.org/"
-description: {"zh-CN":"源码编译，支持 SCRAM 认证、扩展、角色授权和单库恢复。","en":"Source build with SCRAM, extensions, roles and per-database restore."}
-capabilities: [database.sql]
+description: {"zh-CN":"PostgreSQL，支持角色管理、性能调优和数据库备份。","en":"PostgreSQL with role management, tuning and database backups."}
+capabilities: [container, container.rebuild, container.upgrade_backup, database.sql]
 workbench:
+  config_check: test
   tuning: postgres
-  service_units: [armilore-postgresql]
-  config_path: ${ARMILORE_ROOT}/server/postgresql/conf/postgresql.conf
-  log_path: ${ARMILORE_ROOT}/server/postgresql/logs/service.log
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/postgresql.conf
   tune_fields:
     - { key: effective_cache_size, format: quoted }
     - { key: wal_buffers, format: quoted }
@@ -34,11 +33,14 @@ workbench:
     - { key: maintenance_work_mem, format: quoted }
     - { key: log_min_duration_statement, format: quoted }
 mounts:
-  - host: ${ARMILORE_ROOT}/server/postgresql/data
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data
+    container: /var/lib/postgresql
     description: {"zh-CN":"数据目录","en":"Data directory"}
-  - host: ${ARMILORE_ROOT}/server/postgresql/logs
-    description: {"zh-CN":"服务日志","en":"Service logs"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: /etc/postgresql
+    description: {"zh-CN":"配置目录","en":"Configuration directory"}
 inventory:
+  client: postgres
   sql_import: true
   sql_copy: true
   diagnostics: postgres
@@ -62,236 +64,61 @@ actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
         type: select
         choices: catalog/versions
         required: true
+        install_only: true
+      - key: bind
+        label: {"zh-CN":"监听地址","en":"Bind Address"}
+        type: select
+        options: ["127.0.0.1", "0.0.0.0"]
+        default: "127.0.0.1"
+        required: true
+        display:
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
       - key: port
-        label: {"zh-CN":"服务端口","en":"Service port"}
+        label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
         default: "5432"
-      - key: extensions
-        label: {"zh-CN":"PostgreSQL 扩展","en":"PostgreSQL extensions"}
-        type: multiple
-        options: [vector, pg_cron, pg_repack, pg_partman, hypopg, orafce, pg_ivm, pgaudit, http]
-        display:
-          vector: {"en":"pgvector","zh-CN":"pgvector"}
-          hypopg: {"en":"HypoPG","zh-CN":"HypoPG"}
-          pgaudit: {"en":"pgAudit","zh-CN":"pgAudit"}
-          http: {"en":"pgsql-http","zh-CN":"pgsql-http"}
-        hint: {"zh-CN":"随服务一起编译，升级时保留。使用前请在目标数据库中启用。","en":"Built with PostgreSQL and retained on upgrade. Enable each extension in the target database."}
-      - key: password
-        label: {"zh-CN":"初始密码","en":"Initial password"}
+      - key: root_password
+        install_only: true
+        label: {"zh-CN":"初始 postgres 密码","en":"Initial postgres password"}
         type: password
         required: true
         pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -。保留数据重装沿用原密码。","en":"12–100 characters from letters, digits and _ ! @ % + = . : - . Retained data keeps the old password."}
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"Use 12–100 letters, digits or _ ! @ % + = . : -"}
   - id: upgrade
-    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
         type: select
         choices: catalog/versions
         required: true
-  - id: info
-    label: {"zh-CN":"资源与状态","en":"Resources and status"}
-  - id: extensions
-    label: {"zh-CN":"可用扩展","en":"Available extensions"}
-  - id: enable-extension
-    label: {"zh-CN":"启用扩展","en":"Enable extension"}
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
-    resource: database
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: extension
-        label: {"zh-CN":"扩展名称","en":"Extension"}
-        type: select
-        required: true
-        options: [pgcrypto, hstore, uuid-ossp, citext, pg_trgm, vector, pg_cron, pg_repack, pg_partman, hypopg, orafce, pg_ivm, pgaudit, http]
-        hint: {"zh-CN":"先确认扩展已编译。pg_cron 仅安装到 postgres。","en":"Check compiled extensions first. pg_cron installs into postgres."}
-  - id: list
-    label: {"zh-CN":"数据库列表","en":"List databases"}
-  - id: users
-    label: {"zh-CN":"用户列表","en":"List users"}
-  - id: create
-    resource: database
-    label: {"zh-CN":"创建数据库","en":"Create database"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: user
-    resource: database
-    label: {"zh-CN":"新增本地用户并授权","en":"Create user and grant"}
-    fields: &database_account_fields
-      - key: database
-        hint: &grant_hint {"zh-CN":"作用于 public 架构的表和序列，包括 postgres 后续创建的对象。撤销不会移除继承权限。","en":"Applies to tables and sequences in public, including future objects created by postgres. Inherited privileges are kept."}
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - key: password
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
-        label: {"zh-CN":"密码","en":"Password"}
-        type: password
-        required: true
-        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-      - &database_privilege
-        key: privilege
-        type: select
-        label: {"zh-CN":"授权范围","en":"Access"}
-        required: true
-        default: readonly
-        options: [readonly, readwrite, all]
-        display:
-          readonly: {"zh-CN":"只读","en":"Read only"}
-          readwrite: {"zh-CN":"读写","en":"Read and write"}
-          all: {"zh-CN":"库内全部权限","en":"Full database access"}
-        hint: {"zh-CN":"只增加权限。若要降级，请先撤销再重新授权。","en":"Grants add privileges. Revoke first to reduce access."}
-  - id: provision
-    resource: database
-    label: {"zh-CN":"建库并创建账号","en":"Create database and account"}
-    fields: *database_account_fields
-  - id: grant
-    resource: database
-    destructive: true
-    label: {"zh-CN":"授予库权限","en":"Grant schema privileges"}
-    fields:
-      - key: database
-        hint: *grant_hint
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - *database_privilege
-  - id: tables
-    resource: database
-    label: {"zh-CN":"表与占用空间","en":"Table sizes"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: revoke
-    resource: database
-    destructive: true
-    label: {"zh-CN":"撤销库级授权","en":"Revoke schema privileges"}
-    fields:
-      - key: database
-        hint: *grant_hint
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-  - id: password
-    resource: user
-    label: {"zh-CN":"修改密码","en":"Change password"}
-    destructive: true
-    fields:
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - key: password
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
-        label: {"zh-CN":"密码","en":"Password"}
-        type: password
-        required: true
-        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-  - id: drop-user
-    label: {"zh-CN":"删除账号","en":"Delete account"}
-    destructive: true
-    resource: user
-    fields:
-      - key: user
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-        label: {"zh-CN":"用户名","en":"Username"}
-  - id: drop
-    resource: database
-    label: {"zh-CN":"备份并删除数据库","en":"Back up and drop database"}
-    destructive: true
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: backup
-    label: {"zh-CN":"备份全部","en":"Backup all"}
-  - id: dump
-    resource: database
-    label: {"zh-CN":"备份数据库","en":"Dump database"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: restore
-    resource: database
-    label: {"zh-CN":"恢复数据库","en":"Restore database"}
-    destructive: true
-    fields:
-      - key: target_mode
-        type: select
-        required: true
-        label: {"zh-CN":"恢复目标","en":"Destination"}
-        options: [existing, create]
-        default: existing
-        display:
-          existing: {"zh-CN":"已有空库","en":"Existing empty database"}
-          create: {"zh-CN":"新建数据库","en":"New database"}
-        hint: {"zh-CN":"新库使用默认设置。同名库已存在时会停止，导入失败会保留新库。","en":"New databases use defaults. An existing name stops creation. A failed import keeps the new database."}
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: archive
-        label: {"zh-CN":"备份文件名","en":"Dump file"}
-        type: text
-        required: true
-        pattern: "postgresql-db-[a-z0-9_-]+\\.dump"
   - id: start
     label: {"zh-CN":"启动","en":"Start"}
   - id: restart
     label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
+    destructive: true
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
+  - id: test
+    label: {"zh-CN":"检查配置","en":"Check configuration"}
   - id: logs
-    label: {"zh-CN":"日志","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

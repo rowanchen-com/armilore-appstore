@@ -1,0 +1,13 @@
+services:
+  memcached:
+    image: memcached:${APP_IMAGE_TAG:?Missing image tag}
+    container_name: ${ARMILORE_CONTAINER_NAME}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MEMCACHED_PORT:-11211}:11211"
+    command:
+      - memcached
+      - --udp-port=0
+      - --memory-limit=${MEMCACHED_MEMORY:-256}
+      - --threads=${MEMCACHED_THREADS:-4}
+      - --conn-limit=${MEMCACHED_MAX_CONNECTIONS:-1024}

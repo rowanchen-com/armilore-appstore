@@ -1,12 +1,8 @@
 //! Discover products, load their manifests and validate the dependency graph.
 mod contracts;
-use crate::{
-    releases::{self, Releases},
-    schema::Manifest,
-    tree,
-};
+use crate::{releases, schema::Manifest, tree};
 use anyhow::{Context, Result, ensure};
-use contracts::{check_manifest, localized, validate_tuning};
+use contracts::{check_manifest, validate_tuning};
 use regex::Regex;
 use semver::Version;
 use std::{
@@ -18,11 +14,6 @@ use std::{
 
 static FIELD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,35}$").unwrap());
 
-pub struct Product {
-    pub manifest: Manifest,
-    pub releases: Releases,
-}
-
 pub fn panel_version(s: &str) -> Result<Version> {
     let raw = s.strip_prefix('v').unwrap_or(s);
     let normalized = match raw.bytes().filter(|&c| c == b'.').count() {
@@ -33,7 +24,7 @@ pub fn panel_version(s: &str) -> Result<Version> {
     Version::parse(&normalized).with_context(|| format!("invalid panel version {s}"))
 }
 
-pub fn validate(root: &Path, panel: Option<&Version>) -> Result<Vec<Product>> {
+pub fn validate(root: &Path, panel: Option<&Version>) -> Result<usize> {
     tree::validate(root)?;
     validate_compose(root)?;
     let mut products = Vec::new();
@@ -46,9 +37,9 @@ pub fn validate(root: &Path, panel: Option<&Version>) -> Result<Vec<Product>> {
         products.push(read_product(&path, panel).with_context(|| path.display().to_string())?);
     }
     ensure!(!products.is_empty(), "empty catalog");
-    products.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
     validate_graph(&products)?;
-    Ok(products)
+    check_tuning_files(root, &products)?;
+    Ok(products.len())
 }
 
 fn validate_compose(root: &Path) -> Result<()> {
@@ -111,7 +102,7 @@ fn validate_compose(root: &Path) -> Result<()> {
     Ok(())
 }
 
-fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Product> {
+fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Manifest> {
     for file in ["run.sh", "README.md", "README_zh.md"] {
         tree::require_file(&dir.join(file))?;
     }
@@ -138,112 +129,49 @@ fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Product> {
         "expected schema v1 with matching application ID and name"
     );
     ensure!(
-        releases::numeric(&manifest.version)
-            && !manifest.group.trim().is_empty()
-            && matches!(manifest.kind.as_str(), "native" | "runtime" | "container"),
-        "invalid version, group or kind"
-    );
-
-    let mode = manifest.deployment.as_str();
-    ensure!(
-        matches!(mode, "standalone" | "container")
-            && (mode == "container") == (manifest.kind == "container"),
-        "invalid deployment {mode} for {}",
-        manifest.kind
+        releases::numeric(&manifest.version) && !manifest.group.trim().is_empty(),
+        "invalid version or group"
     );
     ensure!(
-        mode == "standalone"
-            || !manifest
-                .capabilities
-                .iter()
-                .any(|cap| matches!(cap.as_str(), "web.nginx" | "web.openresty")),
-        "web server capability requires a standalone deployment"
+        manifest.kind == "container" && manifest.deployment == "container",
+        "expected kind and deployment to be container"
     );
-    let releases = Releases::read(dir, &manifest)?;
-    if let Some(wb) = &manifest.workbench {
-        let has = |id: &str| {
-            manifest
-                .actions
-                .iter()
-                .any(|a| a.id == id && !a.destructive)
-        };
-        ensure!(
-            match wb.config_check.as_str() {
-                "" => true,
-                "test" => has("test"),
-                "test-reload" => has("test") && has("reload"),
-                _ => false,
-            },
-            "unsupported configuration check or missing package action"
-        );
-        ensure!(
-            wb.extensions.is_empty() || has("modules"),
-            "extension inventory requires a modules action"
-        );
-        for field in manifest.actions.iter().flat_map(|a| &a.fields) {
-            if field.suggest == "workbench/extensions" {
-                ensure!(
-                    field.r#type == "multiple"
-                        && field.options.is_none()
-                        && !wb.extensions.is_empty(),
-                    "invalid extension choices"
-                );
-                let re = Regex::new(&format!(r"\A(?:{})\z", field.pattern))?;
-                ensure!(
-                    wb.extensions
-                        .iter()
-                        .filter(|ext| !ext.package.starts_with("builtin/"))
-                        .all(|ext| re.is_match(&ext.package)),
-                    "extension choice violates field pattern"
-                );
-            }
-        }
-        let mut slugs = BTreeSet::new();
-        let mut packages = BTreeSet::new();
-        for ext in &wb.extensions {
-            let mut series = BTreeSet::new();
-            ensure!(
-                ext.manual_on.iter().all(|line| {
-                    !ext.package.starts_with("builtin/")
-                        && releases::numeric(line)
-                        && line.split('.').count() == 2
-                        && series.insert(line)
-                }),
-                "invalid manual selection series for {}",
-                ext.slug
-            );
-            ensure!(
-                FIELD.is_match(&ext.slug)
-                    && slugs.insert(&ext.slug)
-                    && ext.package.contains('/')
-                    && packages.insert(&ext.package)
-                    && !ext.name.is_empty()
-                    && localized(&ext.description),
-                "invalid or repeated extension {}",
-                ext.slug
-            );
-        }
-        if !wb.tuning.is_empty() {
-            ensure!(tree::NAME.is_match(&wb.tuning), "invalid tuning form name");
-            let path = dir
-                .parent()
-                .context("missing catalog")?
-                .join("shared/tuning")
-                .join(format!("{}.yml", wb.tuning));
-            validate_tuning(&path, wb)
-                .with_context(|| format!("{}: tuning form {}", id, wb.tuning))?;
-        }
-    }
-    check_manifest(&manifest, panel).with_context(|| format!("deployment {mode}"))?;
-    Ok(Product { manifest, releases })
+    check_manifest(&manifest, panel)?;
+    releases::validate(dir, &manifest)?;
+    Ok(manifest)
 }
 
-fn validate_graph(products: &[Product]) -> Result<()> {
+fn check_tuning_files(root: &Path, products: &[Manifest]) -> Result<()> {
+    let dir = root.join("shared/tuning");
+    let mut used = BTreeSet::new();
+    for wb in products.iter().filter_map(|m| m.workbench.as_ref()) {
+        if wb.tuning.is_empty() {
+            continue;
+        }
+        ensure!(tree::NAME.is_match(&wb.tuning), "invalid tuning form name");
+        let path = dir.join(format!("{}.yml", wb.tuning));
+        validate_tuning(&path, wb).with_context(|| format!("tuning form {}", wb.tuning))?;
+        used.insert(path);
+    }
+    if dir.try_exists()? {
+        for file in fs::read_dir(dir)? {
+            let path = file?.path();
+            ensure!(
+                used.contains(&path),
+                "unreferenced tuning form {}",
+                path.display()
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_graph(products: &[Manifest]) -> Result<()> {
     let mut targets = BTreeMap::new();
     for product in products {
-        let id = product.manifest.id.clone();
+        let id = product.id.clone();
         ensure!(
-            targets.insert(id.clone(), &product.manifest).is_none(),
+            targets.insert(id.clone(), product).is_none(),
             "duplicate application {id}"
         );
     }

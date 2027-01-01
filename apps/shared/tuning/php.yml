@@ -104,7 +104,6 @@ groups:
         options:
           - {"value":"files","label":{"zh-CN":"文件","en":"files"}}
           - {"value":"redis","label":{"en":"redis","zh-CN":"redis"}}
-          - {"value":"memcached","label":{"en":"memcached","zh-CN":"memcached"}}
       - key: session_save_path
         label: {"zh-CN":"Session 存储路径","en":"Session path"}
         placeholder: "/tmp"

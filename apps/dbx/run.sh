@@ -5,24 +5,21 @@ source ../shared/scripts/common.sh
 source ../shared/scripts/container.sh
 
 write_env() {
-    local env_file="$1"
-    local tag="${ARG_TAG:?Missing image tag}"
-    local bind
+    local bind port password='' timezone="${ARG_TIMEZONE:-Asia/Shanghai}"
     bind="$(compose_bind_host)"
-    local port="${ARG_PORT:-4224}"
-    local password=""
+    port="$(compose_port 4224)"
+    [[ $timezone =~ ^[A-Za-z_/]+$ ]] || return 2
     IFS= read -r password || true
+    if [[ -n $password || $bind != 127.0.0.1 ]]; then
+        password="$(compose_password <<< "$password")"
+    fi
 
-    (( port >= 1 && port <= 65535 )) || { echo "Port out of range (1-65535): $port" >&2; exit 2; }
-
-    # Escape $ as $$ for Docker Compose .env interpolation safety
-    local escaped_pwd="${password//$/\$\$}"
-    cat > "$env_file" <<EOF
-APP_IMAGE_TAG=${tag}
-DBX_BIND_HOST=${bind}
-DBX_PORT=${port}
-DBX_PASSWORD=${escaped_pwd}
-TZ=${ARG_TIMEZONE:-Asia/Shanghai}
+    cat > "$1" <<EOF
+APP_IMAGE_TAG=${ARG_TAG:?Missing image tag}
+DBX_BIND_HOST=$bind
+DBX_PORT=$port
+DBX_PASSWORD=$password
+TZ=$timezone
 EOF
 }
 

@@ -1,70 +1,27 @@
 schema_version: 1
 id: php
 name: PHP
-version: "8.4.29"
+version: "8.6.1"
 group: runtime
-kind: runtime
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
 homepage: "https://www.php.net/"
-description: {"zh-CN":"管理 PHP-FPM 与扩展，支持多版本共存。","en":"Manage parallel PHP-FPM versions and extensions."}
-capabilities: [runtime.fastcgi]
+description: {"zh-CN":"PHP-FPM 预装常用扩展、Composer 和 PIE。各版本独立运行，通过 Unix 套接字接入网站。","en":"Run PHP-FPM versions side by side over Unix sockets. Includes common extensions, Composer and PIE."}
+capabilities: [container, container.rebuild, runtime.fastcgi]
 workbench:
-  fastcgi_socket: run/php-fpm.sock
   config_check: test-reload
   tuning: php
-  extensions:
-    - {"slug":"opcache","name":"OPcache","package":"builtin/opcache","description":{"zh-CN":"字节码缓存与 JIT 加速","en":"Bytecode cache and JIT"}}
-    - {"slug":"pdo_mysql","name":"PDO MySQL","package":"builtin/pdo_mysql","description":{"zh-CN":"MySQL / MariaDB PDO 驱动","en":"MySQL / MariaDB PDO driver"}}
-    - {"slug":"pdo_pgsql","name":"PDO PostgreSQL","package":"builtin/pdo_pgsql","description":{"zh-CN":"PostgreSQL PDO 驱动","en":"PostgreSQL PDO driver"}}
-    - {"slug":"gd","name":"GD","package":"builtin/gd","description":{"zh-CN":"WebP / JPEG / PNG 图像处理","en":"WebP / JPEG / PNG processing"}}
-    - {"slug":"intl","name":"Intl","package":"builtin/intl","description":{"zh-CN":"Unicode 国际化支持","en":"Unicode and localization"}}
-    - {"slug":"mbstring","name":"Mbstring","package":"builtin/mbstring","description":{"zh-CN":"多字节字符串处理","en":"Multibyte strings"}}
-    - {"slug":"sodium","name":"Sodium","package":"builtin/sodium","description":{"zh-CN":"加密与密码哈希","en":"Encryption and password hashing"}}
-    - {"slug":"redis","name":"phpredis","package":"phpredis/phpredis","description":{"zh-CN":"Redis 客户端","en":"Redis client"}}
-    - {"slug":"apcu","name":"APCu","package":"apcu/apcu","description":{"zh-CN":"进程内用户数据缓存","en":"In-process cache"}}
-    - {"slug":"imagick","name":"Imagick","package":"imagick/imagick","description":{"zh-CN":"ImageMagick 图像与 PDF 处理","en":"ImageMagick images and PDF"}}
-    - {"slug":"swoole","name":"Swoole","package":"swoole/swoole","manual_on":["8.6"],"description":{"zh-CN":"协程与异步网络","en":"Coroutines and asynchronous networking"}}
-    - {"slug":"igbinary","name":"igbinary","package":"igbinary/igbinary","description":{"zh-CN":"紧凑二进制序列化","en":"Compact binary serialization"}}
-    - {"slug":"memcached","name":"Memcached","package":"php-memcached/php-memcached","description":{"zh-CN":"Memcached 客户端","en":"Memcached client"}}
-    - {"slug":"mongodb","name":"MongoDB","package":"mongodb/mongodb-extension","description":{"zh-CN":"MongoDB PHP 驱动","en":"MongoDB PHP driver"}}
-    - {"slug":"xdebug","name":"Xdebug","package":"xdebug/xdebug","description":{"zh-CN":"断点调试和性能分析","en":"Debugging and profiling"}}
-    - {"slug":"yaml","name":"YAML","package":"pecl/yaml","description":{"zh-CN":"YAML 解析与序列化","en":"YAML parsing and serialization"}}
-    - {"slug":"msgpack","name":"MessagePack","package":"msgpack/msgpack","description":{"zh-CN":"MessagePack 二进制序列化","en":"MessagePack binary serialization"}}
-    - {"slug":"protobuf","name":"Protobuf","package":"protobuf/protobuf","description":{"zh-CN":"Protocol Buffers 消息编解码","en":"Protocol Buffers message encoding and decoding"}}
-    - {"slug":"amqp","name":"AMQP","package":"amqp/amqp","description":{"zh-CN":"连接 RabbitMQ 等消息代理","en":"Connect to message brokers such as RabbitMQ"}}
-  service_units: ["armilore-php${VERSION}-fpm"]
-  config_path: ${ARMILORE_ROOT}/server/php/${VERSION}/etc/php.ini
-  secondary_config_path: ${ARMILORE_ROOT}/server/php/${VERSION}/etc/php-fpm.d/www.conf
+  fastcgi_socket: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}/php-fpm.sock
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php.ini
+  secondary_config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php-fpm.d/www.conf
   secondary_label: php-fpm.d/www.conf
-  log_path: ${ARMILORE_ROOT}/server/php/${VERSION}/logs/php-fpm.log
-  tune_overrides:
-    - path: conf.d/99-armilore.ini
-      fields:
-        memory_limit: memory_limit
-        upload_max_filesize: upload_max_filesize
-        post_max_size: post_max_size
-        max_execution_time: max_execution_time
-        max_input_vars: max_input_vars
-        date_timezone: date.timezone
-        opcache_memory_consumption: opcache.memory_consumption
-        opcache_interned_strings_buffer: opcache.interned_strings_buffer
-        opcache_max_accelerated_files: opcache.max_accelerated_files
-        opcache_revalidate_freq: opcache.revalidate_freq
-    - path: php-fpm.d/zz-armilore.conf
-      section: www
-      fields:
-        pm_max_children: pm.max_children
-        pm_max_requests: pm.max_requests
-        memory_limit: php_admin_value[memory_limit]
-        upload_max_filesize: php_admin_value[upload_max_filesize]
-        post_max_size: php_admin_value[post_max_size]
-        max_execution_time: php_admin_value[max_execution_time]
+  log_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs/php-fpm.log
   tune_fields:
     - { key: short_open_tag, directive: short_open_tag, format: ini }
     - { key: date_timezone, directive: date.timezone, format: ini }
@@ -95,194 +52,53 @@ workbench:
     - { key: pm_min_spare_servers, directive: pm.min_spare_servers, format: section_ini, section: www, target: secondary }
     - { key: pm_max_spare_servers, directive: pm.max_spare_servers, format: section_ini, section: www, target: secondary }
 mounts:
-  - host: ${ARMILORE_ROOT}/server/php
-    description: {"zh-CN":"多版本独立 PHP 二进制、php.ini、conf.d、FPM Pool、Unix Socket 与日志目录","en":"Co-installable PHP binaries, php.ini, conf.d, FPM pools, Unix sockets, and logs"}
-  - host: ${ARMILORE_ROOT}/panel/tools/pie
-    description: {"zh-CN":"PIE 扩展管理器","en":"PIE extension installer"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    description: {"zh-CN":"实例配置","en":"Instance configuration"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
+    container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
+    description: {"zh-CN":"实例日志","en":"Instance logs"}
+  - host: ${ARMILORE_ROOT}/sites
+    container: ${ARMILORE_ROOT}/sites
+    description: {"zh-CN":"网站根目录","en":"Website document roots"}
+  - host: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}
+    container: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}
+    description: {"zh-CN":"实例专属 FastCGI 套接字目录","en":"Per-instance FastCGI socket directory"}
 actions:
   - id: install
-    resource: version
-    label: {"zh-CN":"安装 PHP 版本","en":"Install PHP Version"}
+    label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"PHP 版本","en":"PHP version"}
+      - &tag
+        key: tag
+        label: {"zh-CN":"镜像版本","en":"Image version"}
         type: select
         choices: catalog/versions
         required: true
-      - &build_method
-        key: build
-        label: {"zh-CN":"安装方式","en":"Installation method"}
-        type: select
-        options: [source, prebuilt]
-        source_requirements: { min_disk_mb: 4096 }
-        default: source
-        required: true
-        display:
-          source: {"zh-CN":"源码编译","en":"Compile from source"}
-          prebuilt: {"zh-CN":"快速安装","en":"Quick install"}
-        hint: {"zh-CN":"内置 GD、cURL、Intl、Mbstring、ZIP 及 MySQL、PostgreSQL 驱动。","en":"Includes GD, cURL, Intl, Mbstring, ZIP, MySQL and PostgreSQL drivers."}
-      - &build_modules
-        key: profile
-        label: {"zh-CN":"编译选项","en":"Build options"}
-        type: multiple
-        options: [avif, litespeed, systemd]
-        display:
-          avif: {"zh-CN":"GD · AVIF","en":"GD · AVIF"}
-          litespeed: {"zh-CN":"LiteSpeed","en":"LiteSpeed"}
-          systemd: {"zh-CN":"FPM · systemd","en":"FPM · systemd"}
-      - key: extensions
-        label: {"zh-CN":"PHP 扩展","en":"PHP extensions to install"}
-        type: multiple
-        suggest: workbench/extensions
-        pattern: "[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?)*"
-        hint: {"zh-CN":"勾选的扩展由 PIE 在本机编译，安装后也可以单独增删。","en":"PIE builds selected extensions locally. You can also manage them after installation."}
-  - id: add
-    resource: version
-    label: {"zh-CN":"安装扩展 (PIE)","en":"Install Extensions (PIE)"}
-    fields:
-      - key: extensions
-        label: {"zh-CN":"PHP 扩展","en":"PHP extensions"}
-        type: multiple
-        suggest: workbench/extensions
-        required: true
-        pattern: "[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?(,[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(:[a-zA-Z0-9_.^~-]+)?)*"
-        hint: {"zh-CN":"使用 PHP 基金会官方 PIE 安装 Packagist php-ext 扩展（支持任意 vendor/package 或指定版本如 xdebug/xdebug:^3.4）。","en":"Installs Packagist php-ext packages via official PHP PIE (supports custom vendor/package or version constraint)."}
-  - id: remove
-    resource: version
-    label: {"zh-CN":"卸载扩展 (PIE)","en":"Remove Extensions (PIE)"}
+  - id: upgrade
+    label: {"zh-CN":"更新镜像","en":"Upgrade image"}
     destructive: true
     fields:
-      - key: extensions
-        label: {"zh-CN":"已装动态扩展名（逗号分隔）","en":"Installed dynamic extensions"}
-        type: multiple
-        required: true
-        pattern: "[a-z0-9_-]+(,[a-z0-9_-]+)*"
-  - id: pool-list
-    resource: version
-    label: {"zh-CN":"列出独立 FPM 池","en":"List dedicated FPM pools"}
-  - id: pool-create
-    resource: version
-    label: {"zh-CN":"创建独立 FPM 池","en":"Create dedicated FPM pool"}
-    fields:
-      - key: pool
-        label: {"zh-CN":"池名称","en":"Pool name"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_-]{0,30}"
-      - key: user
-        label: {"zh-CN":"Linux 账户","en":"Linux account"}
-        type: text
-        required: true
-        pattern: "[a-z_][a-z0-9_-]{0,30}"
-      - key: workers
-        label: {"zh-CN":"最大子进程数","en":"Maximum workers"}
-        type: text
-        default: "4"
-        required: true
-        pattern: "[1-9][0-9]{0,3}"
-  - id: pool-update
-    resource: version
-    label: {"zh-CN":"更新独立 FPM 池","en":"Update dedicated FPM pool"}
-    fields:
-      - key: pool
-        label: {"zh-CN":"池名称","en":"Pool name"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_-]{0,30}"
-      - key: user
-        label: {"zh-CN":"Linux 账户","en":"Linux account"}
-        type: text
-        required: true
-        pattern: "[a-z_][a-z0-9_-]{0,30}"
-      - key: workers
-        label: {"zh-CN":"最大子进程数","en":"Maximum workers"}
-        type: text
-        default: "4"
-        required: true
-        pattern: "[1-9][0-9]{0,3}"
-  - id: pool-remove
-    resource: version
+      - *tag
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Roll back"}
     destructive: true
-    label: {"zh-CN":"删除独立 FPM 池","en":"Remove dedicated FPM pool"}
-    fields:
-      - key: pool
-        label: {"zh-CN":"池名称","en":"Pool name"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_-]{0,30}"
   - id: start
-    resource: version
-    label: {"zh-CN":"启动 FPM","en":"Start FPM"}
+    label: {"zh-CN":"启动","en":"Start"}
+  - id: test
+    label: {"zh-CN":"检查配置","en":"Check configuration"}
   - id: reload
-    resource: version
-    label: {"zh-CN":"平滑重载 FPM","en":"Reload FPM"}
+    label: {"zh-CN":"平滑重载","en":"Reload"}
   - id: restart
-    resource: version
-    label: {"zh-CN":"重启 FPM","en":"Restart FPM"}
+    label: {"zh-CN":"重启","en":"Restart"}
+    destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild container"}
     destructive: true
   - id: stop
-    resource: version
-    label: {"zh-CN":"停止 FPM","en":"Stop FPM"}
+    label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
-  - id: set-default
-    destructive: true
-    resource: version
-    label: {"zh-CN":"设为默认 CLI 版本","en":"Set Default CLI"}
-  - id: modules
-    resource: version
-    label: {"zh-CN":"已加载扩展","en":"Loaded Modules"}
-  - id: test
-    resource: version
-    label: {"zh-CN":"校验 FPM 配置","en":"Test FPM Config"}
-  - id: tuning
-    resource: version
-    label: {"zh-CN":"查看 FPM 调优参数","en":"Inspect FPM tuning"}
-  - id: tune
-    resource: version
-    destructive: true
-    label: {"zh-CN":"更新 FPM 进程与资源限制","en":"Update FPM pool limits"}
-    fields:
-      - key: workers
-        label: {"zh-CN":"最大子进程数 (8–2048)","en":"Max children (8–2048)"}
-        type: text
-        required: true
-        default: "32"
-        pattern: "[1-9][0-9]{0,5}"
-      - key: requests
-        label: {"zh-CN":"单进程最大请求 (1–999999)","en":"Requests per child (1–999999)"}
-        type: text
-        required: true
-        default: "1000"
-        pattern: "[1-9][0-9]{0,5}"
-      - key: memory
-        label: {"zh-CN":"内存限制 (16–16384 MiB)","en":"Memory limit (16–16384 MiB)"}
-        type: text
-        required: true
-        default: "256"
-        pattern: "[1-9][0-9]{0,5}"
-      - key: upload
-        label: {"zh-CN":"上传大小 (1–4096 MiB)","en":"Upload limit (1–4096 MiB)"}
-        type: text
-        required: true
-        default: "64"
-        pattern: "[1-9][0-9]{0,5}"
-      - key: seconds
-        label: {"zh-CN":"执行超时 (1–86400 s)","en":"Execution timeout (1–86400 s)"}
-        type: text
-        required: true
-        default: "120"
-        pattern: "[1-9][0-9]{0,5}"
-  - id: info
-    resource: version
-    label: {"zh-CN":"查看路径与 PIE 状态","en":"Paths & PIE Info"}
-  - id: upgrade
-    destructive: true
-    resource: version
-    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
-    fields:
-      - *build_method
-      - *build_modules
+  - id: logs
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    resource: version
-    label: {"zh-CN":"卸载指定版本","en":"Uninstall Version"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

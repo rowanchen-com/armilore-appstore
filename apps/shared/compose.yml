@@ -7,22 +7,22 @@
   yaml: |
     services:
       web:
-        image: nginx:alpine
+        image: nginx:1.30.9-alpine
         restart: unless-stopped
         ports:
           - "127.0.0.1:${ARMILORE_WEB_PORT:-8080}:80"
         volumes:
           - ./html:/usr/share/nginx/html:ro
 - id: postgres-pgadmin
-  name: "PostgreSQL 17"
+  name: "PostgreSQL 19"
   category: database
-  description: "PostgreSQL 17 with persistent named volume and healthcheck."
+  description: "PostgreSQL 19 with persistent named volume and healthcheck."
   translations:
-    zh-CN: {"description":"PostgreSQL 17，使用命名卷持久化数据，已配置健康检查。"}
+    zh-CN: {"description":"PostgreSQL 19，使用命名卷持久化数据，已配置健康检查。"}
   yaml: |
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:19.0-alpine
         restart: unless-stopped
         ports:
           - "127.0.0.1:${ARMILORE_HOST_PORT:-5432}:5432"
@@ -31,7 +31,7 @@
           POSTGRES_PASSWORD: "${ARMILORE_PASSWORD:?Password required}"
           POSTGRES_DB: "${ARMILORE_DATABASE:-app}"
         volumes:
-          - pgdata:/var/lib/postgresql/data
+          - pgdata:/var/lib/postgresql
         healthcheck:
           test: ["CMD", "pg_isready", "-U", "${ARMILORE_USER:-app}", "-d", "${ARMILORE_DATABASE:-app}"]
           interval: 10s
@@ -40,17 +40,28 @@
     volumes:
       pgdata:
 - id: redis-cache
-  name: "Redis 7 AOF"
+  name: "Redis 8 AOF"
   category: cache
-  description: "Redis 7 with append-only persistence and password protection."
+  description: "Redis 8 with append-only persistence and password protection."
   translations:
-    zh-CN: {"description":"Redis 7，启用 AOF 持久化和密码保护。"}
+    zh-CN: {"description":"Redis 8，启用 AOF 持久化和密码保护。"}
   yaml: |
     services:
       redis:
-        image: redis:7-alpine
+        image: redis:8.12.2-alpine
         restart: unless-stopped
-        command: ["redis-server", "--appendonly", "yes", "--requirepass", "${ARMILORE_PASSWORD:?Password required}"]
+        environment:
+          REDIS_PASSWORD: "${ARMILORE_PASSWORD:?Password required}"
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            digest=$$(printf %s "$$REDIS_PASSWORD" | sha256sum)
+            unset REDIS_PASSWORD
+            exec docker-entrypoint.sh redis-server - <<EOF
+            appendonly yes
+            user default reset on #$${digest%% *} ~* &* +@all
+            EOF
         ports:
           - "127.0.0.1:${ARMILORE_HOST_PORT:-6379}:6379"
         volumes:
@@ -66,7 +77,7 @@
   yaml: |
     services:
       uptime-kuma:
-        image: louislam/uptime-kuma:1
+        image: louislam/uptime-kuma:2.5.14
         restart: unless-stopped
         ports:
           - "127.0.0.1:${ARMILORE_WEB_PORT:-3001}:3001"
@@ -74,28 +85,6 @@
           - uptime_data:/app/data
     volumes:
       uptime_data:
-- id: minio
-  name: "MinIO S3 Storage"
-  category: storage
-  description: "S3-compatible object storage with a separate web console."
-  translations:
-    zh-CN: {"name":"MinIO S3 对象存储","description":"兼容 S3 的对象存储，提供独立的网页控制台。"}
-  yaml: |
-    services:
-      minio:
-        image: minio/minio:latest
-        restart: unless-stopped
-        command: server /data --console-address ":9001"
-        ports:
-          - "127.0.0.1:${ARMILORE_API_PORT:-9000}:9000"
-          - "127.0.0.1:${ARMILORE_CONSOLE_PORT:-9001}:9001"
-        environment:
-          MINIO_ROOT_USER: "${ARMILORE_USER:-minioadmin}"
-          MINIO_ROOT_PASSWORD: "${ARMILORE_PASSWORD:?Password required}"
-        volumes:
-          - minio_data:/data
-    volumes:
-      minio_data:
 - id: gitea
   name: "Gitea Git Server"
   category: devops
@@ -105,7 +94,7 @@
   yaml: |
     services:
       gitea:
-        image: gitea/gitea:1.22-rootless
+        image: gitea/gitea:29.0.0-rootless
         restart: unless-stopped
         ports:
           - "127.0.0.1:${ARMILORE_WEB_PORT:-3000}:3000"

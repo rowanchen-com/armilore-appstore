@@ -3,23 +3,21 @@ id: redis
 name: Redis
 version: "8.12.2"
 group: database
-kind: native
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
   upgrade_scope: major
 homepage: "https://redis.io/"
-description: {"zh-CN":"源码编译，支持密码、内存上限、AOF 和 RDB。","en":"Source build with authentication, a memory limit and AOF or RDB persistence."}
-capabilities: [database.kv, database.resp]
+description: {"zh-CN":"Redis，支持密码认证、内存限制和 AOF 或 RDB 持久化。","en":"Redis with authentication, memory limits and AOF or RDB persistence."}
+capabilities: [container, container.rebuild, database.redis]
 workbench:
   tuning: cache
-  service_units: [armilore-redis]
-  config_path: ${ARMILORE_ROOT}/server/redis/conf/redis.conf
-  log_path: ${ARMILORE_ROOT}/server/redis/logs/service.log
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/redis.conf
   tune_fields:
     - { key: maxmemory, format: directive }
     - { key: maxmemory_policy, directive: maxmemory-policy, format: directive }
@@ -29,32 +27,46 @@ workbench:
     - { key: appendonly, format: directive }
     - { key: appendfsync, format: directive }
 mounts:
-  - host: ${ARMILORE_ROOT}/server/redis/data
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data
+    container: /data
     description: {"zh-CN":"数据目录","en":"Data directory"}
-  - host: ${ARMILORE_ROOT}/server/redis/logs
-    description: {"zh-CN":"服务日志","en":"Service logs"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: /usr/local/etc/redis
+    description: {"zh-CN":"配置目录","en":"Configuration directory"}
 actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
         type: select
         choices: catalog/versions
         required: true
+        install_only: true
+      - key: bind
+        label: {"zh-CN":"监听地址","en":"Bind Address"}
+        type: select
+        options: ["127.0.0.1", "0.0.0.0"]
+        default: "127.0.0.1"
+        required: true
+        display:
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
       - key: port
-        label: {"zh-CN":"服务端口","en":"Service port"}
+        label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
         default: "6379"
       - key: memory
+        install_only: true
         label: {"zh-CN":"内存上限 (MiB)","en":"Memory limit (MiB)"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,5}"
         default: "256"
       - key: maxmemory_policy
+        install_only: true
         label: {"zh-CN":"内存满时","en":"When memory is full"}
         type: select
         required: true
@@ -66,6 +78,7 @@ actions:
           allkeys-lru: {"zh-CN":"淘汰最近最少使用的键","en":"Evict least recently used keys"}
           allkeys-lfu: {"zh-CN":"淘汰使用频率最低的键","en":"Evict least frequently used keys"}
       - key: persistence
+        install_only: true
         label: {"zh-CN":"数据保存方式","en":"Persistence"}
         type: select
         required: true
@@ -75,49 +88,37 @@ actions:
           aof: {"zh-CN":"每秒写入并定期保存快照","en":"AOF every second + RDB"}
           rdb: {"zh-CN":"仅定期保存快照","en":"RDB snapshots only"}
       - key: password
-        label: {"zh-CN":"初始密码","en":"Initial password"}
+        install_only: true
+        label: {"zh-CN":"访问密码","en":"Access password"}
         type: password
         required: true
         pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -。保留数据重装沿用原密码。","en":"12–100 characters from letters, digits and _ ! @ % + = . : - . Retained data keeps the old password."}
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"Use 12–100 letters, digits or _ ! @ % + = . : -"}
   - id: upgrade
-    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
         type: select
         choices: catalog/versions
         required: true
-  - id: info
-    label: {"zh-CN":"资源与状态","en":"Resources and status"}
-  - id: stats
-    label: {"zh-CN":"运行统计","en":"Statistics"}
-  - id: save
-    label: {"zh-CN":"后台生成 RDB 快照","en":"Save an RDB snapshot"}
-  - id: backup
-    label: {"zh-CN":"停机备份（含配置）","en":"Offline backup with configuration"}
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
-  - id: restore
-    destructive: true
-    label: {"zh-CN":"停机恢复数据与配置","en":"Offline restore of data and configuration"}
-    fields:
-      - key: archive
-        label: {"zh-CN":"同版本备份文件名","en":"Backup filename for this version"}
-        type: text
-        required: true
-        pattern: 'redis-[0-9]{8}-[0-9]{6}-[0-9]{9}\.tar\.gz'
-        hint: {"zh-CN":"请选择版本和端口均与当前实例一致的备份。恢复会替换数据、配置和密码。","en":"Select a backup with the same version and port. Restoring replaces data, settings and passwords."}
   - id: start
     label: {"zh-CN":"启动","en":"Start"}
   - id: restart
     label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
+    destructive: true
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
   - id: logs
-    label: {"zh-CN":"日志","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

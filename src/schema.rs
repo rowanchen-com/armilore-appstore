@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 
 pub type Labels = BTreeMap<String, String>;
 
+pub const INSTANCE: &str = "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}";
+pub const SOCKET_DIR: &str = "${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}";
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -16,7 +19,6 @@ pub struct Manifest {
     pub version: String,
     #[serde(default)]
     pub homepage: String,
-    #[serde(default)]
     pub capabilities: Vec<String>,
     pub deployment: String,
     pub compatibility: Compatibility,
@@ -33,25 +35,18 @@ pub struct Manifest {
     pub workbench: Option<Workbench>,
 }
 
+impl Manifest {
+    pub fn has(&self, capability: &str) -> bool {
+        self.capabilities.iter().any(|name| name == capability)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Compatibility {
     pub min_panel: String,
     pub max_panel: Option<String>,
     pub architectures: Vec<String>,
-    #[serde(default)]
-    pub platforms: Vec<Platform>,
-}
-
-#[derive(Deserialize, Eq, Ord, PartialEq, PartialOrd)]
-#[serde(deny_unknown_fields)]
-pub struct Platform {
-    pub id: String,
-    pub series: String,
-    #[serde(default)]
-    pub min_version: String,
-    #[serde(default)]
-    pub arch: String,
 }
 
 #[derive(Deserialize)]
@@ -83,30 +78,19 @@ pub struct Field {
     pub r#type: String,
     pub options: Option<Vec<String>>,
     pub default: String,
-    pub version_default: bool,
     pub install_only: bool,
     pub required: bool,
     pub advanced: bool,
     pub pattern: String,
     pub hint: Labels,
     pub choices: String,
-    pub suggest: String,
-    pub option_platforms: BTreeMap<String, Vec<Platform>>,
-    pub source_requirements: Option<SourceRequirements>,
     pub display: BTreeMap<String, Labels>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SourceRequirements {
-    pub min_ram_mb: Option<u64>,
-    pub min_disk_mb: Option<u64>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct SqlInventory {
-    #[serde(default)]
+    pub client: String,
     pub diagnostics: String,
     #[serde(default)]
     pub sql_import: bool,
@@ -137,8 +121,6 @@ pub struct Workbench {
     pub fastcgi_socket: String,
     pub config_check: String,
     pub tuning: String,
-    pub extensions: Vec<Extension>,
-    pub service_units: Vec<String>,
     pub config_path: String,
     pub secondary_config_path: String,
     pub secondary_label: String,
@@ -156,17 +138,6 @@ pub struct TuneOverride {
     pub fields: BTreeMap<String, String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Extension {
-    pub slug: String,
-    pub name: String,
-    pub package: String,
-    #[serde(default)]
-    pub manual_on: Vec<String>,
-    pub description: Labels,
-}
-
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct TuneField {
@@ -181,11 +152,10 @@ pub struct TuneField {
     pub target: String,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Release {
     pub version: String,
-    pub source_sha256: String,
     pub files: Vec<String>,
     pub image: String,
 }

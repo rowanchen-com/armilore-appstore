@@ -1,9 +1,18 @@
-use crate::{schema::Release, tree};
+//! Validate release metadata against the actual Compose project used on install.
+use crate::{
+    schema::{INSTANCE, Manifest, Release, SOCKET_DIR},
+    tree,
+};
 use anyhow::{Context, Result, ensure};
-use jiff::civil::Date;
 use regex::Regex;
-use serde::Serialize;
-use std::{collections::BTreeSet, fs, path::Path, sync::LazyLock};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+    sync::LazyLock,
+};
 
 static NUMERIC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(0|[1-9][0-9]{0,7})\.(0|[1-9][0-9]{0,7})(\.(0|[1-9][0-9]{0,7})){0,2}$").unwrap()
@@ -11,15 +20,6 @@ static NUMERIC: LazyLock<Regex> = LazyLock::new(|| {
 
 pub fn numeric(value: &str) -> bool {
     NUMERIC.is_match(value)
-}
-
-pub fn valid_name(name: &str) -> bool {
-    numeric(name)
-        || (name.len() == 10
-            && name.as_bytes().get(4) == Some(&b'.')
-            && name.as_bytes().get(7) == Some(&b'.')
-            && name.bytes().all(|b| b.is_ascii_digit() || b == b'.')
-            && Date::strptime("%Y.%m.%d", name).is_ok())
 }
 
 fn order(v: &str) -> [u32; 4] {
@@ -30,118 +30,32 @@ fn order(v: &str) -> [u32; 4] {
     parts
 }
 
-#[derive(Serialize)]
-pub struct Build<'a> {
-    version: &'a str,
-    tag: String,
-    #[serde(skip_serializing_if = "str::is_empty")]
-    source_sha256: &'a str,
-}
-
-#[derive(Default)]
-pub struct Releases {
-    items: Vec<Release>,
-}
-
-impl Releases {
-    pub fn read(root: &Path, target: &crate::schema::Manifest) -> Result<Self> {
-        let id = &target.id;
-        let mode = target.deployment.as_str();
-        let versions = root.join("versions");
-        let mut result = Self::default();
-        for entry in fs::read_dir(versions).context("missing versions directory")? {
-            let entry = entry?;
-            let name = entry
-                .file_name()
-                .into_string()
-                .map_err(|_| anyhow::anyhow!("invalid version path"))?;
-            ensure!(
-                entry.file_type()?.is_dir() && valid_name(&name),
-                "invalid version {name}"
-            );
-            let release: Release = tree::yaml(&entry.path().join("data.yml"))?;
-            ensure!(release.version == name, "{name}: version mismatch");
-            if mode == "container" && !target.lifecycle.upgrade_scope.is_empty() {
-                ensure!(
-                    numeric(&name)
-                        && release
-                            .image
-                            .rsplit_once(':')
-                            .is_some_and(|(_, tag)| tag == name),
-                    "{id}/{name}: scoped image must match a numeric release version"
-                );
-            }
-            let hash = &release.source_sha256;
-            ensure!(
-                hash.is_empty()
-                    || (hash.len() == 64
-                        && hash
-                            .bytes()
-                            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())),
-                "{name}: invalid source_sha256"
-            );
-            if mode == "standalone" {
-                ensure!(
-                    release.image.is_empty(),
-                    "{id}/{name}: image settings require a container"
-                );
-            } else {
-                ensure!(
-                    hash.is_empty(),
-                    "{id}/{name}: a container cannot declare a source archive"
-                );
-            }
-            validate_assets(&entry.path(), &release, mode)
-                .with_context(|| format!("version {name}"))?;
-            result.items.push(release);
-        }
-        result.items.sort_by_key(|r| order(&r.version));
-        for pair in result.items.windows(2) {
-            ensure!(
-                order(&pair[0].version) != order(&pair[1].version),
-                "equivalent releases {} and {}",
-                pair[0].version,
-                pair[1].version
-            );
-        }
+pub fn validate(root: &Path, manifest: &Manifest) -> Result<()> {
+    let mut versions = BTreeSet::new();
+    let mut has_default = false;
+    for entry in fs::read_dir(root.join("versions")).context("missing versions directory")? {
+        let entry = entry?;
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("invalid version path"))?;
         ensure!(
-            result
-                .items
-                .iter()
-                .any(|release| release.version == target.version),
-            "{id}: missing default release {}",
-            target.version
+            entry.file_type()?.is_dir() && numeric(&name),
+            "invalid version {name}"
         );
-        Ok(result)
+        ensure!(versions.insert(order(&name)), "equivalent release {name}");
+        let dir = entry.path();
+        let release: Release = tree::yaml(&dir.join("data.yml"))?;
+        ensure!(release.version == name, "{name}: version mismatch");
+        validate_assets(&dir, &release).with_context(|| format!("version {name}"))?;
+        validate_compose(&dir, &release, manifest).with_context(|| format!("version {name}"))?;
+        has_default |= name == manifest.version;
     }
-
-    pub fn matrix(&self, id: &str, select: &str, require_source: bool) -> Result<Vec<Build<'_>>> {
-        let mut builds = Vec::new();
-        for item in &self.items {
-            if select != "all" && select != item.version {
-                continue;
-            }
-            if require_source {
-                ensure!(
-                    numeric(&item.version)
-                        && item.version.split('.').count() == 3
-                        && !item.source_sha256.is_empty(),
-                    "{}: expected exact version and source_sha256",
-                    item.version
-                );
-            }
-            builds.push(Build {
-                version: &item.version,
-                tag: format!("pkg-{id}-{}", item.version),
-                source_sha256: &item.source_sha256,
-            });
-        }
-        ensure!(!builds.is_empty(), "no release matches {select}");
-        Ok(builds)
-    }
+    ensure!(has_default, "missing default release {}", manifest.version);
+    Ok(())
 }
 
-fn validate_assets(dir: &Path, release: &Release, mode: &str) -> Result<()> {
+fn validate_assets(dir: &Path, release: &Release) -> Result<()> {
     let mut declared = BTreeSet::new();
     for file in &release.files {
         ensure!(
@@ -149,21 +63,19 @@ fn validate_assets(dir: &Path, release: &Release, mode: &str) -> Result<()> {
             "invalid or duplicate version file {file}"
         );
         tree::require_file(&dir.join(file))?;
-        let default = dir.join("../../defaults").join(file);
-        if default.try_exists()? {
+        if file != "docker-compose.yml" {
+            let default = dir.join("../../defaults").join(file);
+            tree::require_file(&default)?;
             ensure!(
                 fs::read(&default)? != fs::read(dir.join(file))?,
                 "{file} duplicates the application default"
             );
         }
-        if file == "sources.ini" {
-            ensure!(
-                release.source_sha256.is_empty(),
-                "conflicting installation sources"
-            );
-            validate_binary_sources(&dir.join(file), &release.version)?;
-        }
     }
+    ensure!(
+        declared.contains("docker-compose.yml"),
+        "missing docker-compose.yml"
+    );
     ensure!(
         fs::read_dir(dir)?
             .collect::<std::io::Result<Vec<_>>>()?
@@ -171,73 +83,163 @@ fn validate_assets(dir: &Path, release: &Release, mode: &str) -> Result<()> {
             == declared.len() + 1,
         "unexpected version file"
     );
-    if mode == "container" {
-        let (image, tag) = release
-            .image
-            .rsplit_once(':')
-            .context("missing image tag")?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Compose {
+    services: BTreeMap<String, Service>,
+}
+
+#[derive(Deserialize)]
+struct Service {
+    image: String,
+    container_name: String,
+    #[serde(default)]
+    volumes: Vec<String>,
+    #[serde(default)]
+    network_mode: String,
+    command: Option<Value>,
+    environment: Option<Value>,
+    build: Option<Value>,
+    ports: Option<Value>,
+}
+
+fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Result<()> {
+    static REPOSITORY: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[a-z0-9]+(?:[._/-][a-z0-9]+)*$").unwrap());
+    let compose: Compose = tree::yaml(&dir.join("docker-compose.yml"))?;
+    ensure!(
+        compose.services.len() == 1,
+        "expected one managed Compose service"
+    );
+    let (name, service) = compose
+        .services
+        .first_key_value()
+        .context("missing Compose service")?;
+    ensure!(
+        tree::NAME.is_match(name)
+            && service.container_name == "${ARMILORE_CONTAINER_NAME}"
+            && service.build.is_none(),
+        "expected a named container with an existing image"
+    );
+    let (repo, tag) = release
+        .image
+        .rsplit_once(':')
+        .context("missing image tag")?;
+    let suffix = if manifest.has("runtime.fastcgi") {
+        "-fpm"
+    } else {
+        ""
+    };
+    ensure!(
+        REPOSITORY.is_match(repo) && tag == format!("{}{suffix}", release.version),
+        "image must match its numeric release and runtime suffix"
+    );
+    ensure!(
+        ["${APP_IMAGE_TAG}", "${APP_IMAGE_TAG:?Missing image tag}"]
+            .iter()
+            .any(|v| service.image == format!("{repo}:{v}{suffix}")),
+        "Compose image differs from the declared release"
+    );
+    validate_mounts(manifest, &service.volumes)?;
+    if manifest.has("web.nginx") {
         ensure!(
-            !image.is_empty()
-                && !tag.is_empty()
-                && tag.len() <= 128
-                && !tag.starts_with(['-', '.'])
-                && tag
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)),
-            "invalid release image tag"
+            service.network_mode == "host"
+                && service.ports.is_none()
+                && service.command
+                    == Some(json!([
+                        "nginx",
+                        "-g",
+                        "daemon off;",
+                        "-c",
+                        format!("{INSTANCE}/conf/nginx.conf")
+                    ])),
+            "expected host networking and foreground nginx with the instance configuration"
         );
-        let compose: yaml_serde::Value = tree::yaml(&dir.join("docker-compose.yml"))?;
+    }
+    if manifest.has("runtime.fastcgi") {
         ensure!(
-            compose["services"]
-                .as_mapping()
-                .is_some_and(|s| !s.is_empty()),
-            "invalid Compose services"
+            service.ports.is_none()
+                && service.command
+                    == Some(json!([
+                        "php-fpm",
+                        "-F",
+                        "-y",
+                        format!("{INSTANCE}/conf/php-fpm.conf")
+                    ]))
+                && service
+                    .environment
+                    .as_ref()
+                    .and_then(|env| env["PHPRC"].as_str())
+                    .is_some_and(|path| path == format!("{INSTANCE}/conf/php.ini")),
+            "expected foreground PHP-FPM with instance configuration and a private socket"
         );
     }
     Ok(())
 }
 
-/// One immutable URL and digest per platform. Do not allow ambiguous keys, mirrors
-/// with query parameters, or a helper archive to stand in for the service itself.
-fn validate_binary_sources(path: &Path, version: &str) -> Result<()> {
-    static PLATFORM: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^(mongosh-)?(amd64|arm64)(-[a-z][a-z0-9]*)?$").unwrap());
-    static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^https://[a-z0-9.-]+/[a-zA-Z0-9._/-]+\.(tgz|tar\.gz)$").unwrap()
-    });
-    let text = fs::read_to_string(path)?;
-    let mut unique = BTreeSet::new();
-    let mut architectures = BTreeSet::new();
-    for line in text.lines() {
-        let (target, row) = line.split_once('=').context("invalid binary target")?;
-        let (hash, url) = row.split_once(' ').context("missing digest or URL")?;
-        let target_match = PLATFORM
-            .captures(target)
-            .context("invalid binary platform")?;
-        ensure!(unique.insert(target), "duplicate binary target {target}");
-        ensure!(
-            matches!(hash.len(), 64 | 128)
-                && hash
-                    .bytes()
-                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-                && ARCHIVE.is_match(url)
-                && !url.contains(".."),
-            "{target}: invalid binary URL or digest"
-        );
-        if target_match.get(1).is_none() {
-            ensure!(url.contains(version), "{target}: incorrect binary version");
-            architectures.insert(target_match[2].to_owned());
+fn validate_mounts(manifest: &Manifest, volumes: &[String]) -> Result<()> {
+    let mut required = BTreeMap::new();
+    let same_paths = manifest.has("web.nginx") || manifest.has("runtime.fastcgi");
+    if same_paths {
+        required.insert(format!("{INSTANCE}/conf"), false);
+        required.insert(format!("{INSTANCE}/logs"), false);
+        required.insert("${ARMILORE_ROOT}/sites".to_owned(), false);
+    }
+    if manifest.has("web.nginx") {
+        for (path, read_only) in [
+            ("panel/cert/sites", true),
+            ("docker/sites-runtime/acme", true),
+            ("docker/sites-runtime/auth", true),
+            ("docker/sites-runtime/cache", false),
+            ("docker/run/php", false),
+        ] {
+            required.insert(format!("${{ARMILORE_ROOT}}/{path}"), read_only);
+        }
+    }
+    if manifest.has("runtime.fastcgi") {
+        required.insert(SOCKET_DIR.to_owned(), false);
+    }
+    let mut declared = BTreeMap::new();
+    for mount in &manifest.mounts {
+        let binding = format!("{}:{}", mount.host, mount.container);
+        if let Some(read_only) = required.remove(&mount.host) {
+            ensure!(
+                mount.host == mount.container,
+                "expected identical bind paths for {}",
+                mount.host
+            );
+            declared.insert(binding, Some(read_only));
+        } else {
+            ensure!(
+                !same_paths && mount.host.starts_with(&format!("{INSTANCE}/")),
+                "unexpected host path {}",
+                mount.host
+            );
+            declared.insert(binding, None);
         }
     }
     ensure!(
-        architectures.len() == 2,
-        "missing amd64 or arm64 service archive"
+        required.is_empty(),
+        "missing required bind mounts: {:?}",
+        required.keys()
     );
-    if unique.iter().any(|key| key.starts_with("mongosh-")) {
+    for volume in volumes {
+        let read_only = volume.ends_with(":ro");
+        let binding = volume.strip_suffix(":ro").unwrap_or(volume);
         ensure!(
-            unique.contains("mongosh-arm64") && unique.contains("mongosh-amd64"),
-            "missing mongosh package"
+            declared
+                .remove(binding)
+                .is_some_and(|mode| mode.is_none_or(|ro| ro == read_only)),
+            "undeclared, duplicate or incorrectly protected volume {volume}"
         );
     }
+    ensure!(
+        declared.is_empty(),
+        "missing Compose volumes: {:?}",
+        declared.keys()
+    );
     Ok(())
 }

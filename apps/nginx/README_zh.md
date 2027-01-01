@@ -1,15 +1,7 @@
 # Nginx
 
-默认在本机编译，WebDAV 扩展、缓存清理、图片处理可以分别勾选。重新构建时默认沿用上次选择，原本停用的服务会保持停用。快速安装使用标准模块，切换前请确认站点配置没有依赖选编模块。
+可选官方稳定版（默认）或主线版，均支持静态网站、HTTPS、反向代理和 FastCGI。需要 Brotli 或 LuaJIT 时可选用 OpenResty。
 
-独立版安装在 `server/nginx/`。面板根据网站设置生成配置，应用包负责检查和重载服务。
+Nginx 使用宿主机网络，初始配置不监听端口。创建站点时请选择空闲的宿主机端口。容器与面板采用相同的网站和 PHP 套接字路径，站点证书、ACME 验证目录和访问认证文件均以只读方式挂载。
 
-## 使用说明
-
-在应用商店启动 Nginx 后即可建站。服务已停止时也能校验并保存配置，修改在下次启动时生效。
-
-新安装生成的主配置在 `http` 块中加载 `conf/custom.d/*.conf`。升级保留已有的 `nginx.conf`，旧实例请自行检查该目录的引用。
-
-## 目录
-
-安装目录为 `<root>/server/nginx/`。
+首次安装从镜像提取 `mime.types` 和 `fastcgi_params` 到 `docker/apps/<实例名>/conf/`。可在工作台调整 `nginx.conf`、检查配置、平滑重载并查看 `logs/error.log`。额外的 HTTP 指令可写入 `conf/custom.d/*.conf`。面板负责管理 `conf/` 下的 `sites-available` 与 `sites-enabled`，升级时保留已有配置。

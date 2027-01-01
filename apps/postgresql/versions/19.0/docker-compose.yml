@@ -1,0 +1,22 @@
+services:
+  postgresql:
+    image: postgres:${APP_IMAGE_TAG:?Missing image tag}
+    container_name: ${ARMILORE_CONTAINER_NAME}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    ports:
+      - "${POSTGRES_BIND_HOST:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data:/var/lib/postgresql
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/postgresql:ro
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Missing postgres password}"
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "hba_file=/var/lib/postgresql/19/docker/pg_hba.conf", "-c", "ident_file=/var/lib/postgresql/19/docker/pg_ident.conf"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10

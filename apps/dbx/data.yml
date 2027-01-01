@@ -11,17 +11,18 @@ compatibility:
 lifecycle:
   verify: running
   rollback: automatic_and_manual
+  upgrade_scope: series
 homepage: "https://github.com/t8y2/dbx"
-description: {"zh-CN":"现代化多引擎 Web 数据库管理平台（容器部署，支持 MySQL / PostgreSQL / Redis / SQLite 等）","en":"Modern multi-engine web database studio (Docker Compose, supports MySQL, PostgreSQL, Redis, SQLite, and more)"}
+description: {"zh-CN":"通过浏览器管理 MySQL、PostgreSQL、Redis 和 SQLite 等数据库。","en":"Manage MySQL, PostgreSQL, Redis, SQLite and other databases in a browser."}
 capabilities: [container, container.rebuild, container.upgrade_backup]
 mounts:
-  - host: ${ARMILORE_ROOT}/docker/apps/dbx/data
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data
     container: /app/data
     description: {"zh-CN":"数据库元信息、连接配置、密钥与插件目录","en":"SQLite metadata, encryption key, connection profiles, and plugins"}
-  - host: ${ARMILORE_ROOT}/docker/apps/dbx/backups
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/backups
     container: /app/backups
     description: {"zh-CN":"数据库导出与备份归档目录","en":"Database export and backup archives"}
-  - host: ${ARMILORE_ROOT}/docker/apps/dbx/logs
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
     container: /app/logs
     description: {"zh-CN":"应用持久化日志目录","en":"Persistent application logs"}
 actions:
@@ -30,11 +31,10 @@ actions:
     fields:
       - key: tag
         label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
-        type: text
+        type: select
+        choices: catalog/versions
         required: true
-        pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
-        version_default: true
-        hint: {"zh-CN":"默认使用商店推荐的版本，也可填写 latest 或其他上游标签。","en":"Defaults to the catalog version; you may also specify latest or another upstream tag."}
+        install_only: true
       - key: bind
         label: {"zh-CN":"监听地址","en":"Bind Address"}
         type: select
@@ -42,10 +42,10 @@ actions:
         default: "127.0.0.1"
         required: true
         display:
-          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机，推荐配合 Nginx 反代）","en":"127.0.0.1 (Loopback only — recommended behind Nginx)"}
-          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部直连端口）","en":"0.0.0.0 (All interfaces — direct port exposure)"}
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
       - key: port
-        label: {"zh-CN":"宿主机端口","en":"Host Port"}
+        label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
@@ -57,20 +57,20 @@ actions:
         default: "Asia/Shanghai"
         required: true
       - key: password
-        label: {"zh-CN":"访问密码（可选）","en":"Access Password (Optional)"}
+        label: {"zh-CN":"访问密码","en":"Access password"}
         type: password
         required: false
-        hint: {"zh-CN":"留空则不启用 DBX_PASSWORD；若公网暴露请务必设置强密码或配合 HTTPS 反向代理。","en":"Leave empty to skip DBX_PASSWORD; set a strong password if exposing externally."}
+        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
+        hint: {"zh-CN":"仅本机访问时可留空。对外开放时请设置 12–100 位密码。","en":"Optional on loopback. Set a 12–100 character password for external access."}
   - id: upgrade
     label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
       - key: tag
         label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
-        type: text
+        type: select
+        choices: catalog/versions
         required: true
-        pattern: "[A-Za-z0-9_][A-Za-z0-9_.-]{0,100}"
-        version_default: true
   - id: rollback
     label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
@@ -88,5 +88,5 @@ actions:
   - id: logs
     label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

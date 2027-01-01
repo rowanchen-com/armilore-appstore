@@ -3,23 +3,22 @@ id: nginx
 name: Nginx
 version: "1.30.9"
 group: web
-kind: native
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
 homepage: "https://nginx.org/"
-description: {"zh-CN":"管理网站、反向代理和 HTTPS。","en":"Manage websites, reverse proxies and HTTPS."}
-capabilities: [web.nginx]
+description: {"zh-CN":"官方 Nginx 稳定版与主线版，支持静态网站、反向代理、HTTPS 与 FastCGI。","en":"Serve static sites, reverse proxies, HTTPS and FastCGI with the official stable or mainline Nginx image."}
+capabilities: [container, container.rebuild, web.nginx]
 workbench:
   config_check: test-reload
-  tuning: nginx
-  service_units: [armilore-nginx]
-  config_path: ${ARMILORE_ROOT}/server/nginx/conf/nginx.conf
-  log_path: ${ARMILORE_ROOT}/server/nginx/logs/error.log
+  tuning: nginx-basic
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/nginx.conf
+  log_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs/error.log
   tune_fields:
     - { key: worker_processes, format: terminated, section: main }
     - { key: worker_connections, format: terminated, section: events }
@@ -35,82 +34,64 @@ workbench:
     - { key: gzip_types, format: terminated, section: http }
     - { key: gzip_vary, format: terminated, section: http }
     - { key: gzip_proxied, format: terminated, section: http }
-    - { key: brotli, format: terminated, section: http }
-    - { key: brotli_min_length, format: terminated, section: http }
-    - { key: brotli_comp_level, format: terminated, section: http }
-    - { key: brotli_static, format: terminated, section: http }
-    - { key: zstd, format: terminated, section: http }
-    - { key: zstd_min_length, format: terminated, section: http }
-    - { key: zstd_comp_level, format: terminated, section: http }
-    - { key: zstd_static, format: terminated, section: http }
 mounts:
-  - host: ${ARMILORE_ROOT}/server/nginx/conf/sites-available
-    description: {"zh-CN":"站点配置源目录","en":"Available site configurations"}
-  - host: ${ARMILORE_ROOT}/server/nginx/conf/sites-enabled
-    description: {"zh-CN":"已启用站点软链接目录","en":"Enabled site symlinks"}
-  - host: ${ARMILORE_ROOT}/server/nginx/conf/custom.d
-    description: {"zh-CN":"用户持久化自定义配置目录","en":"Persistent custom include snippets"}
-  - host: ${ARMILORE_ROOT}/server/nginx/logs
-    description: {"zh-CN":"访问日志与错误日志目录","en":"Access and error logs"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    description: {"zh-CN":"实例配置","en":"Instance configuration"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
+    container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
+    description: {"zh-CN":"实例日志","en":"Instance logs"}
   - host: ${ARMILORE_ROOT}/sites
-    description: {"zh-CN":"默认网站根目录","en":"Default website document roots"}
+    container: ${ARMILORE_ROOT}/sites
+    description: {"zh-CN":"网站根目录","en":"Website document roots"}
+  - host: ${ARMILORE_ROOT}/panel/cert/sites
+    container: ${ARMILORE_ROOT}/panel/cert/sites
+    description: {"zh-CN":"网站证书（只读）","en":"Site certificates (read-only)"}
+  - host: ${ARMILORE_ROOT}/docker/sites-runtime/acme
+    container: ${ARMILORE_ROOT}/docker/sites-runtime/acme
+    description: {"zh-CN":"ACME 验证目录（只读）","en":"ACME challenges (read-only)"}
+  - host: ${ARMILORE_ROOT}/docker/sites-runtime/auth
+    container: ${ARMILORE_ROOT}/docker/sites-runtime/auth
+    description: {"zh-CN":"站点认证文件（只读）","en":"Site authentication files (read-only)"}
+  - host: ${ARMILORE_ROOT}/docker/sites-runtime/cache
+    container: ${ARMILORE_ROOT}/docker/sites-runtime/cache
+    description: {"zh-CN":"网站缓存","en":"Site caches"}
+  - host: ${ARMILORE_ROOT}/docker/run/php
+    container: ${ARMILORE_ROOT}/docker/run/php
+    description: {"zh-CN":"PHP-FPM 套接字目录","en":"PHP-FPM sockets"}
 actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"Nginx 版本","en":"Nginx version"}
+      - &tag
+        key: tag
+        label: {"zh-CN":"镜像版本","en":"Image version"}
         type: select
         choices: catalog/versions
         required: true
-      - &build_method
-        key: build
-        label: {"zh-CN":"安装方式","en":"Installation method"}
-        type: select
-        options: [source, prebuilt]
-        source_requirements: { min_disk_mb: 2048 }
-        default: source
-        required: true
-        display:
-          source: {"zh-CN":"源码编译","en":"Compile from source"}
-          prebuilt: {"zh-CN":"快速安装","en":"Quick install"}
-        hint: {"zh-CN":"已含 HTTP/2、HTTP/3、SSL、Brotli、Zstd 和 Headers More。","en":"Includes HTTP/2, HTTP/3, SSL, Brotli, Zstd and Headers More."}
-      - &build_modules
-        key: profile
-        label: {"zh-CN":"可选模块","en":"Optional modules"}
-        type: multiple
-        options: [dav_ext, cache_purge, image_filter]
-        display:
-          dav_ext: {"zh-CN":"WebDAV 扩展","en":"WebDAV extensions"}
-          cache_purge: {"zh-CN":"缓存清理","en":"Cache purge"}
-          image_filter: {"zh-CN":"图像处理","en":"Image filter"}
   - id: upgrade
+    label: {"zh-CN":"更新镜像","en":"Upgrade image"}
     destructive: true
-    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
     fields:
-      - key: version
-        label: {"zh-CN":"Nginx 版本","en":"Nginx version"}
-        type: select
-        choices: catalog/versions
-        required: true
-      - *build_method
-      - *build_modules
+      - *tag
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Roll back"}
+    destructive: true
   - id: start
     label: {"zh-CN":"启动","en":"Start"}
+  - id: test
+    label: {"zh-CN":"检查配置","en":"Check configuration"}
   - id: reload
     label: {"zh-CN":"平滑重载","en":"Reload"}
-  - id: test
-    label: {"zh-CN":"检查配置","en":"Test Config"}
   - id: restart
     label: {"zh-CN":"重启","en":"Restart"}
+    destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild container"}
     destructive: true
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
-  - id: sites
-    label: {"zh-CN":"已启用站点","en":"Enabled Sites"}
-  - id: modules
-    label: {"zh-CN":"查看编译模块","en":"Compiled Modules"}
   - id: logs
     label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall

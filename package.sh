@@ -23,7 +23,7 @@ cp -R apps "$stage/"
 cp LICENSE "$stage/"
 printf '%s\n' "$(date +%s)" > "$stage/apps/.revision"
 
-# Normalize line endings across scripts, YAML, compose, INI, and template files
+# Normalize line endings across scripts, manifests and default configuration files
 while IFS= read -r -d '' file; do
     sed -i 's/\r$//' "$file"
 done < <(find "$stage/apps" -type f \( -name '*.sh' -o -name '*.yml' -o -name '*.yaml' -o -name '*.ini' -o -name '*.conf' -o -name '*.toml' -o -name '*.json' -o -name '*.md' \) -print0)

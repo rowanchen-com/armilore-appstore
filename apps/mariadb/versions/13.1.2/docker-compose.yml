@@ -1,0 +1,21 @@
+services:
+  mariadb:
+    image: mariadb:${APP_IMAGE_TAG:?Missing image tag}
+    container_name: ${ARMILORE_CONTAINER_NAME}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    ports:
+      - "${MARIADB_BIND_HOST:-127.0.0.1}:${MARIADB_PORT:-3306}:3306"
+    volumes:
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data:/var/lib/mysql
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/mysql/conf.d:ro
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:?Missing root password}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10

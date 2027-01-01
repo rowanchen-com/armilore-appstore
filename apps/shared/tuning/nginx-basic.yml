@@ -1,0 +1,65 @@
+groups:
+  - id: general
+    label: {"zh-CN":"常规设置","en":"General"}
+    fields:
+      - key: worker_processes
+        label: {"zh-CN":"工作进程数 (worker_processes)","en":"Workers (worker_processes)"}
+        placeholder: "auto"
+      - key: worker_connections
+        label: {"zh-CN":"最大连接数 (worker_connections)","en":"Connection limit (worker_connections)"}
+        placeholder: "65535"
+      - key: keepalive_timeout
+        label: {"zh-CN":"长连接超时 (keepalive_timeout)","en":"Keep-alive timeout (keepalive_timeout)"}
+        placeholder: "60"
+      - key: client_max_body_size
+        label: {"zh-CN":"最大上传体积 (client_max_body_size)","en":"Upload limit (client_max_body_size)"}
+        placeholder: "100m"
+      - key: client_body_buffer_size
+        label: {"zh-CN":"请求体缓冲区 (client_body_buffer_size)","en":"Body buffer (client_body_buffer_size)"}
+        placeholder: "16k"
+      - key: client_header_buffer_size
+        label: {"zh-CN":"请求头缓冲区 (client_header_buffer_size)","en":"Header buffer (client_header_buffer_size)"}
+        placeholder: "32k"
+      - key: server_names_hash_bucket_size
+        label: {"zh-CN":"域名哈希桶 (server_names_hash_bucket_size)","en":"Name hash bucket (server_names_hash_bucket_size)"}
+        placeholder: "512"
+      - key: server_tokens
+        label: {"zh-CN":"显示版本号 (server_tokens)","en":"Show version (server_tokens)"}
+        type: select
+        options:
+          - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
+          - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+  - id: gzip
+    label: {"zh-CN":"Gzip 压缩","en":"Gzip compression"}
+    fields:
+      - key: gzip
+        label: {"zh-CN":"启用 Gzip (gzip)","en":"Enable Gzip (gzip)"}
+        type: select
+        options:
+          - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
+          - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+      - key: gzip_min_length
+        label: {"zh-CN":"最小压缩体积 (gzip_min_length)","en":"Minimum size (gzip_min_length)"}
+        placeholder: "1k"
+      - key: gzip_comp_level
+        label: {"zh-CN":"压缩级别 1–9 (gzip_comp_level)","en":"Level 1–9 (gzip_comp_level)"}
+        placeholder: "6"
+      - key: gzip_vary
+        label: {"zh-CN":"响应头 Vary (gzip_vary)","en":"Vary header (gzip_vary)"}
+        type: select
+        options:
+          - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
+          - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+      - key: gzip_proxied
+        label: {"zh-CN":"代理压缩 (gzip_proxied)","en":"Proxy compression (gzip_proxied)"}
+        placeholder: "any"
+      - key: gzip_types
+        label: {"zh-CN":"MIME 类型 (gzip_types)","en":"MIME types (gzip_types)"}
+        placeholder: "text/plain application/json ..."
+preset:
+  values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6"}
+  tiers:
+    - min_mb: 0
+      values: {"worker_connections":"10240","client_max_body_size":"50m"}
+    - min_mb: 2048
+      values: {"worker_connections":"65535","client_max_body_size":"200m"}

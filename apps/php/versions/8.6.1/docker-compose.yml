@@ -1,0 +1,17 @@
+services:
+  php:
+    image: ghcr.io/armilore/php:${APP_IMAGE_TAG}-fpm
+    container_name: ${ARMILORE_CONTAINER_NAME}
+    restart: unless-stopped
+    network_mode: host
+    command: ["php-fpm", "-F", "-y", "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php-fpm.conf"]
+    environment:
+      PHPRC: "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php.ini"
+      PHP_INI_SCAN_DIR: "/usr/local/etc/php/extensions.d:${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/conf.d"
+    volumes:
+      - "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf"
+      - "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs:${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs"
+      - "${ARMILORE_ROOT}/sites:${ARMILORE_ROOT}/sites"
+      - "${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}:${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}"
+    security_opt:
+      - no-new-privileges:true

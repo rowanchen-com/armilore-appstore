@@ -1,9 +1,9 @@
 Armilore App Store - Copyright (c) 2026 Rowan Chen
 
-The original catalog, recipes and scripts are distributed under the
+The original catalog, templates and scripts are distributed under the
 GNU Affero General Public License, version 3 only (AGPL-3.0-only).
 See LICENSE at the archive root for the full license and warranty disclaimer.
 
-https://github.com/rowanchen-com/armilore-appstore
+https://github.com/armilore/appstore
 
 Third-party icons, software and container images retain their own licenses.

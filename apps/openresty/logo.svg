@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>OpenResty</title>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#133b65"/>
+  <path fill="#fff" fill-rule="evenodd" d="M32 11a21 21 0 1 1 0 42 21 21 0 0 1 0-42Zm0 8a13 13 0 1 0 0 26 13 13 0 0 0 0-26Z"/>
+  <path fill="#60d9ef" d="M25 35 44 24l-8 12 13 15H38L27 38Z"/>
+  <circle cx="47" cy="17" r="7" fill="#60d9ef" stroke="#133b65" stroke-width="3"/>
+</svg>

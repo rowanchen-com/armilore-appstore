@@ -3,38 +3,30 @@ id: memcached
 name: Memcached
 version: "1.6.47"
 group: database
-kind: native
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
   upgrade_scope: major
 homepage: "https://memcached.org/"
-description: {"zh-CN":"本机内存缓存，关闭 UDP。未启用认证，重启后缓存清空。","en":"Loopback-only volatile cache with UDP disabled. Local clients are unauthenticated. Restarting clears all items."}
-capabilities: [database.kv]
-workbench:
-  service_units: [armilore-memcached]
-  config_path: ${ARMILORE_ROOT}/server/memcached/conf/memcached.env
-  log_path: ${ARMILORE_ROOT}/server/memcached/logs/service.log
-mounts:
-  - host: ${ARMILORE_ROOT}/server/memcached/data
-    description: {"zh-CN":"数据目录","en":"Data directory"}
-  - host: ${ARMILORE_ROOT}/server/memcached/logs
-    description: {"zh-CN":"服务日志","en":"Service logs"}
+description: {"zh-CN":"仅向本机开放的内存缓存，禁用 UDP，无密码认证。重启后缓存清空。","en":"Loopback-only cache with UDP disabled and no authentication. Restarting clears all items."}
+capabilities: [container, container.rebuild]
 actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
         type: select
         choices: catalog/versions
         required: true
+        install_only: true
       - key: port
-        label: {"zh-CN":"服务端口","en":"Service port"}
+        label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
@@ -58,28 +50,30 @@ actions:
         options: ["256", "512", "1024", "2048", "4096"]
         default: "1024"
   - id: upgrade
-    label: {"zh-CN":"升级或重新构建","en":"Upgrade or rebuild"}
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
         type: select
         choices: catalog/versions
         required: true
-  - id: info
-    label: {"zh-CN":"资源与状态","en":"Resources and status"}
-  - id: stats
-    label: {"zh-CN":"运行统计","en":"Statistics"}
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
+    destructive: true
   - id: start
     label: {"zh-CN":"启动","en":"Start"}
   - id: restart
     label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
+    destructive: true
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
   - id: logs
-    label: {"zh-CN":"日志","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true

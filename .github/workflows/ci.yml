@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout armilore-appstore
+      - name: Checkout armilore/appstore
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -23,17 +23,11 @@ jobs:
           cargo fmt --all --check
           cargo build --locked --bin catalogcheck
 
-      - name: Verify standalone release metadata
-        run: |
-          for product in nginx php mysql mariadb; do
-            cargo run --locked --quiet -- --matrix "$product" --require-source --select all apps
-          done
-
       - name: Validate package layout, scripts, icons & YAML syntax
         run: |
           bash package.sh
           bash tests/container.sh
-          bash tests/deployment.sh
+          bash tests/templates.sh
 
       - name: Verify the exact offline catalog for this commit
         run: |
@@ -47,7 +41,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: armilore-appstore-${{ github.sha }}
+          name: appstore-${{ github.sha }}
           path: |
             dist/store.tar.gz
             dist/store.tar.gz.sha256

@@ -1,7 +1,7 @@
 //! Application deployment and form contracts.
 use super::{FIELD, panel_version};
 use crate::{
-    schema::{Action, InventoryColumn, Labels, Manifest, Platform},
+    schema::{Action, INSTANCE, InventoryColumn, Labels, Manifest, SOCKET_DIR},
     tree,
 };
 use anyhow::{Context, Result, ensure};
@@ -58,6 +58,10 @@ pub(super) fn validate_tuning(path: &Path, wb: &crate::schema::Workbench) -> Res
             }
         }
     }
+    ensure!(
+        keys == fields,
+        "tuning form does not cover the declared fields"
+    );
     let Some(preset) = doc.get("preset") else {
         return Ok(());
     };
@@ -94,34 +98,7 @@ fn unique(list: &[String], allowed: &[&str]) -> bool {
     })
 }
 
-fn supported_series(id: &str) -> &'static [&'static str] {
-    match id {
-        "debian" => &["12", "13"],
-        "ubuntu" => &["22.04", "24.04", "26.04"],
-        "rocky" | "almalinux" => &["9", "10"],
-        "opencloudos" => &["9"],
-        _ => &[],
-    }
-}
-
-fn valid_platforms(platforms: &[Platform], architectures: &[String]) -> bool {
-    let mut seen = BTreeSet::new();
-    platforms.iter().all(|p| {
-        seen.insert(p)
-            && supported_series(&p.id).contains(&p.series.as_str())
-            && (p.arch.is_empty() || architectures.contains(&p.arch))
-            && (p.min_version.is_empty()
-                || p.min_version
-                    .strip_prefix(p.series.as_str())
-                    .and_then(|s| s.strip_prefix('.'))
-                    .is_some_and(|s| {
-                        s.split('.')
-                            .all(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
-                    }))
-    })
-}
-
-pub(super) fn localized(labels: &Labels) -> bool {
+fn localized(labels: &Labels) -> bool {
     // English and Simplified Chinese are required. Other valid locales are optional.
     ["en", "zh-CN"].iter().all(|lang| {
         labels
@@ -132,28 +109,20 @@ pub(super) fn localized(labels: &Labels) -> bool {
         .all(|(tag, text)| tree::valid_locale(tag) && !text.trim().is_empty())
 }
 
-fn valid_unit(unit: &str) -> bool {
-    let name = unit.replace("${VERSION}", "1");
-    !name.is_empty()
-        && name.len() <= 200
-        && !name.starts_with('-')
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"._-@".contains(&b))
-}
-
 fn valid_path(value: &str) -> bool {
-    (value.starts_with('/') || value.starts_with("${ARMILORE_ROOT}/"))
-        && !value.contains(['\0', '\n', '\r', '\\'])
-        && !value
-            .split('/')
-            .skip(1)
-            .any(|part| matches!(part, "" | "." | ".."))
+    let path = value
+        .replace("${ARMILORE_ROOT}", "/root")
+        .replace("${ARMILORE_INSTANCE_NAME}", "instance");
+    path.starts_with('/')
+        && path.split('/').skip(1).all(|part| {
+            !matches!(part, "" | "." | "..")
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        })
 }
 
 pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Result<()> {
-    let package = &target.id;
-    let capabilities = &target.capabilities;
     let c = &target.compatibility;
     let min = panel_version(&c.min_panel)?;
     let max = c
@@ -174,10 +143,8 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
         );
     }
     ensure!(
-        !c.architectures.is_empty()
-            && unique(&c.architectures, &["amd64", "arm64"])
-            && valid_platforms(&c.platforms, &c.architectures),
-        "invalid platform compatibility"
+        c.architectures.len() == 2 && unique(&c.architectures, &["amd64", "arm64"]),
+        "expected both amd64 and arm64"
     );
     ensure!(
         unique(&target.requires, &[]) && unique(&target.conflicts, &[]),
@@ -187,112 +154,84 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
         localized(&target.description),
         "incomplete localized description"
     );
+    let mut capabilities = BTreeSet::new();
+    for cap in &target.capabilities {
+        ensure!(
+            matches!(
+                cap.as_str(),
+                "container"
+                    | "container.rebuild"
+                    | "container.upgrade_backup"
+                    | "database.sql"
+                    | "database.redis"
+                    | "database.mongo"
+                    | "web.nginx"
+                    | "web.openresty"
+                    | "web.brotli"
+                    | "runtime.fastcgi"
+            ) && capabilities.insert(cap),
+            "unsupported or duplicate capability {cap}"
+        );
+    }
+    ensure!(target.has("container"), "missing container capability");
+    ensure!(
+        (!target.has("web.openresty") || (target.has("web.nginx") && target.has("web.brotli")))
+            && (!target.has("web.brotli") || target.has("web.nginx")),
+        "inconsistent web capabilities"
+    );
+    ensure!(
+        [
+            "database.sql",
+            "database.redis",
+            "database.mongo",
+            "web.nginx",
+            "runtime.fastcgi"
+        ]
+        .into_iter()
+        .filter(|cap| target.has(cap))
+        .count()
+            <= 1,
+        "incompatible service capabilities"
+    );
+    let mut hosts = BTreeSet::new();
+    let mut destinations = BTreeSet::new();
     for mount in &target.mounts {
         ensure!(
             valid_path(&mount.host)
-                && (mount.container.is_empty()
-                    || (mount.container.starts_with('/') && valid_path(&mount.container)))
+                && valid_path(&mount.container)
+                && hosts.insert(&mount.host)
+                && destinations.insert(&mount.container)
                 && localized(&mount.description),
-            "invalid mount {}",
+            "invalid or duplicate mount {}",
             mount.host
         );
     }
     let mut ids = BTreeSet::new();
-    let versioned = target
-        .actions
-        .iter()
-        .any(|a| a.id == "install" && a.resource.as_deref() == Some("version"));
     for action in &target.actions {
         ensure!(
             tree::NAME.is_match(&action.id) && ids.insert(action.id.as_str()),
             "invalid or duplicate action {}",
             action.id
         );
-        if action.id == "restore" {
-            let sql = capabilities.iter().any(|c| c == "database.sql");
-            let archive = action.fields.iter().find(|f| f.key == "archive");
-            if let Some(field) = archive {
-                let prefix = if sql {
-                    format!("{package}-db-")
-                } else {
-                    format!("{package}-")
-                };
-                ensure!(
-                    field.required
-                        && field.r#type == "text"
-                        && field.default.is_empty()
-                        && field.pattern.starts_with(prefix.as_str()),
-                    "restore needs a required archive field with a {prefix} filename pattern"
-                );
-            }
-            if sql {
-                ensure!(archive.is_some() && action.resource.as_deref()==Some("database")
-                    && action.fields.iter().any(|f| f.key=="database" && f.required)
-                    && action.fields.iter().any(|f| f.key=="target_mode" && f.required
-                        && f.r#type=="select" && f.default=="existing"
-                        && f.options.as_deref().is_some_and(|options| matches!(options, [a, b] if a == "existing" && b == "create"))),
-                    "SQL restore requires archive, database and existing/create target_mode fields"
-                );
-            }
-        }
-        for field in &action.fields {
-            ensure!(
-                !field.install_only
-                    || (target.deployment == "container"
-                        && action.id == "install"
-                        && field.key != "bind"),
-                "{}: install_only requires a container installation parameter",
-                field.key
-            );
-        }
-        check_action(
-            action,
-            &target.version,
-            &c.architectures,
-            &target.deployment,
-            versioned,
-        )
-        .with_context(|| format!("action {}", action.id))?;
+        check_action(action).with_context(|| format!("action {}", action.id))?;
     }
-    if target.deployment == "container" && capabilities.iter().any(|cap| cap == "container.rebuild")
-    {
+    if target.has("container.rebuild") {
         ensure!(
             ids.contains("rebuild") && ids.contains("rollback"),
             "container rebuilds require a rebuild and a recovery action"
         );
     }
     let lifecycle = &target.lifecycle;
-    if target.deployment == "standalone" {
-        let units = target
-            .workbench
-            .as_ref()
-            .map_or(&[][..], |w| w.service_units.as_slice());
-        ensure!(
-            units.len() <= 32 && units.iter().all(|unit| valid_unit(unit)),
-            "invalid service unit list"
-        );
-        if lifecycle.verify == "running"
-            || ["start", "stop", "restart"]
-                .iter()
-                .any(|op| ids.contains(*op))
-        {
-            ensure!(!units.is_empty(), "missing application service units");
-        }
-    }
-    if target.deployment == "container"
-        && capabilities
-            .iter()
-            .any(|cap| cap == "container.upgrade_backup")
-    {
+    if target.has("container.upgrade_backup") {
         ensure!(
             lifecycle.rollback == "automatic_and_manual"
-                && capabilities.iter().any(|cap| cap == "container.rebuild")
+                && target.has("container.rebuild")
                 && ids.contains("upgrade"),
             "offline backups require upgrade, rebuild and verified rollback"
         );
     }
     ensure!(
-        matches!(lifecycle.verify.as_str(), "installed" | "running")
+        lifecycle.verify == "running"
             && matches!(lifecycle.upgrade_scope.as_str(), "" | "major" | "series")
             && matches!(
                 lifecycle.rollback.as_str(),
@@ -302,156 +241,182 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
             && (ids.contains("rollback") == (lifecycle.rollback == "automatic_and_manual")),
         "invalid lifecycle or missing corresponding action"
     );
-    let native_sql =
-        target.deployment == "standalone" && capabilities.iter().any(|cap| cap == "database.sql");
+    check_database(target)?;
+    check_workbench(target)
+}
+
+fn check_database(target: &Manifest) -> Result<()> {
+    let sql = target.has("database.sql");
     ensure!(
-        native_sql == target.inventory.is_some(),
-        "the SQL inventory belongs to a native SQL database"
+        sql == target.inventory.is_some(),
+        "SQL services must declare an inventory"
     );
     if let Some(inventory) = &target.inventory {
         check_columns(&inventory.columns, "database")?;
         check_columns(&inventory.account_columns, "user")?;
         ensure!(
-            matches!(inventory.diagnostics.as_str(), "" | "mysql" | "postgres"),
-            "invalid SQL dialect"
+            matches!(
+                (inventory.client.as_str(), inventory.diagnostics.as_str()),
+                ("mysql" | "mariadb", "mysql") | ("postgres", "postgres")
+            ),
+            "invalid SQL client or dialect"
         );
         ensure!(
             !inventory.sql_copy || inventory.sql_import,
             "SQL copy requires import support"
         );
-        if inventory.sql_import {
-            ensure!(
-                !inventory.diagnostics.is_empty()
-                    && target.actions.iter().any(|a| a.id == "dump"
-                        && a.fields.iter().any(|f| f.key == "database" && f.required))
-                    && target.actions.iter().any(|a| a.id == "restore"
-                        && a.fields
-                            .iter()
-                            .any(|f| f.key == "archive" && f.required && !f.pattern.is_empty())),
-                "SQL import requires a SQL dialect and a restorable single-database dump"
-            );
-        }
-    }
-    if capabilities
-        .iter()
-        .any(|cap| matches!(cap.as_str(), "web.nginx" | "web.openresty"))
-    {
         ensure!(
-            ids.contains("test") && ids.contains("reload"),
-            "web servers require test and reload actions"
+            target.has("container.upgrade_backup"),
+            "SQL upgrades require a backup"
         );
-        let wb = target
-            .workbench
-            .as_ref()
-            .context("missing web server workbench")?;
-        let prefix = format!("${{ARMILORE_ROOT}}/server/{package}/");
-        let local = |path: &str| {
-            path.strip_prefix(&prefix).is_some_and(|tail| {
-                valid_path(path) && !tail.replace("${VERSION}", "1").contains('$')
-            })
+    }
+    if sql || target.has("database.redis") || target.has("database.mongo") {
+        let key = if sql { "root_password" } else { "password" };
+        ensure!(
+            target.actions.iter().any(|a| a.id == "install"
+                && a.fields
+                    .iter()
+                    .any(|f| f.key == key && f.r#type == "password" && f.required)),
+            "missing required initialization password {key}"
+        );
+    }
+    Ok(())
+}
+
+fn check_workbench(target: &Manifest) -> Result<()> {
+    let web = target.has("web.nginx");
+    let fastcgi = target.has("runtime.fastcgi");
+    let Some(wb) = &target.workbench else {
+        ensure!(!web && !fastcgi, "missing web or runtime workbench");
+        return Ok(());
+    };
+    let has = |id: &str| {
+        target
+            .actions
+            .iter()
+            .any(|a| a.id == id && !a.destructive && a.fields.is_empty())
+    };
+    ensure!(
+        match wb.config_check.as_str() {
+            "" => true,
+            "test" => has("test"),
+            "test-reload" => has("test") && has("reload"),
+            _ => false,
+        },
+        "invalid configuration check or missing workbench action"
+    );
+    if web || fastcgi {
+        ensure!(
+            wb.config_check == "test-reload"
+                && !wb.tuning.is_empty()
+                && wb.log_path.starts_with(&format!("{INSTANCE}/logs/")),
+            "expected test-reload, tuning and instance logs"
+        );
+    }
+    if web {
+        let tuning = if target.has("web.brotli") {
+            "nginx"
+        } else {
+            "nginx-basic"
         };
         ensure!(
-            matches!(wb.service_units.as_slice(), [unit] if valid_unit(unit))
-                && wb.config_check == "test-reload"
-                && local(&wb.config_path)
-                && wb.config_path[prefix.len()..].contains('/')
-                && local(&wb.log_path),
-            "web server capability requires one service unit, test-reload and package-local config and log paths"
+            wb.tuning == tuning && wb.config_path == format!("{INSTANCE}/conf/nginx.conf"),
+            "invalid web server configuration or tuning"
         );
     }
-    let socket = target
-        .workbench
-        .as_ref()
-        .map_or("", |wb| wb.fastcgi_socket.as_str());
-    let fastcgi = capabilities.iter().any(|cap| cap == "runtime.fastcgi")
-        && target.deployment == "standalone";
-    ensure!(
-        fastcgi != socket.is_empty(),
-        "declare a socket for each standalone FastCGI runtime"
-    );
     if fastcgi {
         ensure!(
-            versioned
-                && target
-                    .actions
-                    .iter()
-                    .all(|a| a.id != "upgrade" || a.resource.as_deref() == Some("version"))
-                && socket.len() <= 96
-                && socket.ends_with(".sock")
-                && socket.split('/').all(|s| !s.is_empty()
-                    && !s.starts_with('.')
-                    && s.bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))),
-            "invalid FastCGI version layout or socket path"
+            wb.fastcgi_socket == format!("{SOCKET_DIR}/php-fpm.sock")
+                && wb.config_path == format!("{INSTANCE}/conf/php.ini")
+                && wb.tuning == "php",
+            "invalid FastCGI socket, configuration or tuning"
+        );
+    } else {
+        ensure!(wb.fastcgi_socket.is_empty(), "unexpected FastCGI socket");
+    }
+    for path in [&wb.config_path, &wb.secondary_config_path, &wb.log_path] {
+        if !path.is_empty() {
+            ensure!(
+                valid_path(path)
+                    && path
+                        .strip_prefix(INSTANCE)
+                        .is_some_and(|rest| rest.starts_with('/') && !rest.contains('$'))
+                    && target
+                        .mounts
+                        .iter()
+                        .any(|m| path == &m.host || path.starts_with(&format!("{}/", m.host))),
+                "workbench file must belong to an instance bind mount: {path}"
+            );
+        }
+    }
+    ensure!(
+        (!wb.config_path.is_empty()
+            || (wb.config_check.is_empty()
+                && wb.tuning.is_empty()
+                && wb.secondary_config_path.is_empty()))
+            && (wb.secondary_label.is_empty() || !wb.secondary_config_path.is_empty()),
+        "missing workbench configuration path"
+    );
+    ensure!(
+        wb.tuning.is_empty() == wb.tune_fields.is_empty(),
+        "incomplete tuning contract"
+    );
+    let mut keys = BTreeSet::new();
+    for f in &wb.tune_fields {
+        ensure!(
+            FIELD.is_match(&f.key)
+                && keys.insert(&f.key)
+                && [
+                    &f.label,
+                    &f.hint,
+                    &f.unit,
+                    &f.default_value,
+                    &f.directive,
+                    &f.section
+                ]
+                .iter()
+                .all(|s| !s.contains(['\n', '\r', '\0']))
+                && !f.directive.contains(char::is_whitespace)
+                && matches!(
+                    f.format.as_str(),
+                    "terminated" | "ini" | "section_ini" | "quoted" | "directive"
+                )
+                && (f.format != "section_ini" || !f.section.trim().is_empty())
+                && (f.format != "terminated" || FIELD.is_match(&f.section))
+                && matches!(f.target.as_str(), "" | "primary" | "secondary")
+                && (f.target != "secondary" || !wb.secondary_config_path.is_empty()),
+            "invalid tuning field {}",
+            f.key
         );
     }
-    if let Some(wb) = &target.workbench {
-        for primary in [&wb.config_path, &wb.secondary_config_path, &wb.log_path] {
-            if primary.is_empty() {
-                continue;
-            }
-            ensure!(valid_path(primary), "invalid workbench path {primary}");
-        }
+    let mut paths = BTreeSet::new();
+    ensure!(
+        wb.tune_overrides.len() <= 8,
+        "too many tuning override files"
+    );
+    for layer in &wb.tune_overrides {
         ensure!(
-            wb.secondary_label.is_empty() || !wb.secondary_config_path.is_empty(),
-            "missing secondary configuration path"
+            !layer.fields.is_empty()
+                && paths.insert(&layer.path)
+                && layer.path.split('/').all(|part| !part.is_empty()
+                    && !part.starts_with('.')
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
+                && !layer.section.contains(['[', ']', '\n', '\r', '\0']),
+            "invalid tuning override file"
         );
-        let mut keys = BTreeSet::new();
-        for f in &wb.tune_fields {
+        for (key, directive) in &layer.fields {
             ensure!(
-                FIELD.is_match(&f.key)
-                    && keys.insert(&f.key)
-                    && [
-                        &f.label,
-                        &f.hint,
-                        &f.unit,
-                        &f.default_value,
-                        &f.directive,
-                        &f.section
-                    ]
+                wb.tune_fields
                     .iter()
-                    .all(|s| !s.contains(['\n', '\r', '\0']))
-                    && !f.directive.contains(char::is_whitespace)
-                    && matches!(
-                        f.format.as_str(),
-                        "terminated" | "ini" | "section_ini" | "quoted" | "directive"
-                    )
-                    && (f.format != "section_ini" || !f.section.trim().is_empty())
-                    && (f.format != "terminated" || FIELD.is_match(&f.section))
-                    && matches!(f.target.as_str(), "" | "primary" | "secondary")
-                    && (f.target != "secondary" || !wb.secondary_config_path.is_empty()),
-                "invalid tuning field {}",
-                f.key
+                    .any(|f| f.key == *key && matches!(f.format.as_str(), "ini" | "section_ini"))
+                    && !directive.is_empty()
+                    && directive
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-[]".contains(&b)),
+                "invalid tuning override for {key}"
             );
-        }
-        let mut paths = std::collections::BTreeSet::new();
-        ensure!(
-            wb.tune_overrides.len() <= 8,
-            "too many tuning override files"
-        );
-        for layer in &wb.tune_overrides {
-            ensure!(
-                !layer.fields.is_empty()
-                    && paths.insert(&layer.path)
-                    && layer.path.split('/').all(|part| !part.is_empty()
-                        && !part.starts_with('.')
-                        && part
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)))
-                    && !layer.section.contains(['[', ']', '\n', '\r', '\0']),
-                "invalid tuning override file"
-            );
-            for (key, directive) in &layer.fields {
-                ensure!(
-                    wb.tune_fields.iter().any(
-                        |f| f.key == *key && matches!(f.format.as_str(), "ini" | "section_ini")
-                    ) && !directive.is_empty()
-                        && directive
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || b"._-[]".contains(&b)),
-                    "invalid tuning override for {key}"
-                );
-            }
         }
     }
     Ok(())
@@ -473,26 +438,14 @@ fn check_columns(columns: &[InventoryColumn], identifier: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_action(
-    action: &Action,
-    default: &str,
-    architectures: &[String],
-    mode: &str,
-    versioned: bool,
-) -> Result<()> {
+fn check_action(action: &Action) -> Result<()> {
     ensure!(localized(&action.label), "missing localized action label");
-    if matches!(
-        action.id.as_str(),
-        "upgrade"
-            | "rollback"
-            | "uninstall"
-            | "drop"
-            | "drop-user"
-            | "restore"
-            | "stop"
-            | "restart"
-    ) {
-        ensure!(action.destructive, "confirmation required");
+    match action.id.as_str() {
+        "upgrade" | "rollback" | "uninstall" | "rebuild" | "stop" | "restart" => {
+            ensure!(action.destructive, "confirmation required");
+        }
+        "install" | "start" | "test" | "reload" | "logs" => {}
+        _ => anyhow::bail!("unsupported container action"),
     }
     let mut keys = BTreeSet::new();
     let resource = action.resource.as_deref().unwrap_or_default();
@@ -503,10 +456,7 @@ fn check_action(
             f.key
         );
         ensure!(
-            matches!(
-                f.r#type.as_str(),
-                "text" | "password" | "multiple" | "select" | "directory"
-            ),
+            matches!(f.r#type.as_str(), "text" | "password" | "select"),
             "invalid field type {}",
             f.r#type
         );
@@ -517,89 +467,36 @@ fn check_action(
             "incomplete translations for {}",
             f.key
         );
-        if f.key == "profile" {
-            ensure!(
-                matches!(action.id.as_str(), "install" | "upgrade")
-                    && f.r#type == "multiple"
-                    && !f.required
-                    && f.default.is_empty()
-                    && action.fields.iter().any(|field| field.key == "build"
-                        && field
-                            .options
-                            .as_deref()
-                            .is_some_and(|options| options.iter().any(|s| s == "source"))),
-                "optional build modules require a source build selector"
-            );
-        }
-        let catalog = f.choices == "catalog/versions";
+        ensure!(
+            !f.install_only || (action.id == "install" && f.key != "bind"),
+            "{}: invalid install_only field",
+            f.key
+        );
         ensure!(
             !f.advanced || !f.required || !f.default.is_empty(),
             "{}: an advanced required field needs a default",
             f.key
         );
-        ensure!(
-            (f.choices.is_empty() || catalog)
-                && (f.key != "version" || catalog)
-                && (!catalog
-                    || (matches!(action.id.as_str(), "install" | "upgrade")
-                        && f.r#type == "select"
-                        && f.required
-                        && f.key
-                            == if mode == "container" {
-                                "tag"
-                            } else {
-                                "version"
-                            }
-                        && f.options.is_none()
-                        && f.default.is_empty()
-                        && !f.version_default
-                        && f.pattern.is_empty()))
-                && (!f.version_default
-                    || (f.key == "tag"
-                        && mode == "container"
-                        && f.r#type == "text"
-                        && f.default.is_empty())),
-            "invalid release field {}",
-            f.key
-        );
-        let options = f.options.as_deref().unwrap_or_default();
-        if let Some(req) = &f.source_requirements {
+        if f.key == "tag" {
             ensure!(
                 matches!(action.id.as_str(), "install" | "upgrade")
-                    && f.key == "build"
+                    && f.choices == "catalog/versions"
+                    && f.required
                     && f.r#type == "select"
-                    && options.iter().any(|option| option == "source"),
-                "source_requirements require an install or upgrade source build option"
+                    && f.options.is_none()
+                    && f.default.is_empty()
+                    && f.pattern.is_empty(),
+                "invalid catalog release selector"
             );
+        } else {
             ensure!(
-                (req.min_ram_mb.is_some() || req.min_disk_mb.is_some())
-                    && req.min_ram_mb != Some(0)
-                    && req.min_disk_mb != Some(0),
-                "specify at least one source requirement in positive MiB"
-            );
-        }
-        if !f.option_platforms.is_empty() {
-            ensure!(
-                matches!(action.id.as_str(), "install" | "upgrade")
-                    && f.r#type == "select"
-                    && f.choices.is_empty()
-                    && options
-                        .iter()
-                        .any(|name| !f.option_platforms.contains_key(name))
-                    && f.option_platforms.iter().all(|(key, targets)| {
-                        options.contains(key)
-                            && !targets.is_empty()
-                            && valid_platforms(targets, architectures)
-                    }),
-                "invalid option_platforms for {} or no unrestricted choice",
+                f.choices.is_empty(),
+                "unexpected catalog choices for {}",
                 f.key
             );
         }
-        let value = if f.version_default || catalog {
-            default
-        } else {
-            f.default.as_str()
-        };
+        let options = f.options.as_deref().unwrap_or_default();
+        let value = f.default.as_str();
         if f.r#type == "password" {
             ensure!(
                 value.is_empty() && options.is_empty() && f.choices.is_empty() && resource != f.key,
@@ -630,9 +527,11 @@ fn check_action(
         );
     }
     ensure!(
-        resource.is_empty()
-            || (versioned && action.id != "install" && resource == "version")
-            || keys.contains(resource),
+        !matches!(action.id.as_str(), "install" | "upgrade") || keys.contains("tag"),
+        "missing catalog release selector"
+    );
+    ensure!(
+        resource.is_empty() || keys.contains(resource),
         "unknown field reference {resource}"
     );
     Ok(())

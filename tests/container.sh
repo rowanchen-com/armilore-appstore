@@ -62,6 +62,11 @@ esac
 STUB
 chmod +x "$root/bin/docker"
 test "$(command -v docker)" = "$root/bin/docker"
+mkdir -p "$dir" "$root/outside"
+ln -s "$root/outside" "$dir/data"
+if ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null; then exit 1; fi
+test ! -e "$dir/.env"
+unlink "$dir/data"
 for step in config pull up; do
     if FAIL="$step" ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null; then exit 1; fi
     test "$(bash run.sh detect)" = absent
@@ -69,6 +74,10 @@ for step in config pull up; do
     test ! -e "$dir/docker-compose.yml"
 done
 ARG_TAG="$ARMILORE_APP_VERSION" bash run.sh install </dev/null
+grep -Fxq "ARMILORE_ROOT=$root" "$dir/.env"
+grep -Fxq 'ARMILORE_INSTANCE_NAME=dbx' "$dir/.env"
+grep -Fxq 'ARMILORE_CONTAINER_NAME=armilore-dbx' "$dir/.env"
+test "$(stat -c %a "$dir/.env")" = 600
 test "$(bash run.sh detect)" = $'running\t0.6.86'
 for step in config pull up; do
     if FAIL="$step" ARG_TAG=0.6.87 bash run.sh upgrade; then exit 1; fi

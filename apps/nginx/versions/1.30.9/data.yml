@@ -1,2 +1,3 @@
 version: "1.30.9"
-source_sha256: "ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039"
+image: "nginx:1.30.9"
+files: ["docker-compose.yml"]

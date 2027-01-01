@@ -1,6 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+compose_port() {
+    local port="${ARG_PORT:-$1}"
+    [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || {
+        echo 'Invalid host port' >&2
+        return 2
+    }
+    printf '%s' "$port"
+}
+
+compose_password() {
+    local password
+    IFS= read -r password && [[ $password =~ ^[A-Za-z0-9_!@%+=.:-]{12,100}$ ]] || {
+        echo 'Invalid initialization password' >&2
+        return 2
+    }
+    printf '%s' "$password"
+}
+
+# Public settings only. Secrets stay in the mode-0600 project .env.
+compose_config() {
+    local file="$1" parent="${1%/*}"
+    [[ $file == "$ARMILORE_DOCKER_APPS_DIR/"*/*/* && ! -L $parent && ! -L $file ]] || return 1
+    mkdir -p -- "$parent"
+    chmod 0755 "$parent"
+    if [[ -e $file ]]; then
+        [[ -f $file ]] || return 1
+        cat >/dev/null
+    else
+        (set -o noclobber; cat >"$file") || return 1
+        chmod 0644 "$file"
+    fi
+}
+
+# Workbench hooks run against the same immutable container ID that we inspected.
+compose_container_id() {
+    [[ ${ARMILORE_INSTANCE_NAME:?} =~ ^[a-z0-9][a-z0-9_-]{0,63}$ ]] || return 2
+    local project="armilore-$ARMILORE_INSTANCE_NAME"
+    local name="${ARMILORE_CONTAINER_NAME:-$project}" current
+    [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]] || return 2
+    current="$(docker inspect --type container --format '{{.Id}}|{{.State.Running}}|{{index .Config.Labels "com.docker.compose.project"}}' "$name")" || return 1
+    local id="${current%%|*}"
+    [[ $id =~ ^[0-9a-f]{64}$ && $current == "$id|true|$project" ]] || {
+        echo 'Managed container is not running or its ownership changed' >&2
+        return 1
+    }
+    printf '%s' "$id"
+}
+
 # Compose short port syntax requires brackets around IPv6 host addresses.
 compose_bind_host() {
     local address="${ARG_BIND:-127.0.0.1}"
@@ -114,7 +162,8 @@ _compose_action() (
         template="$PWD/versions/$release/docker-compose.yml"
     fi
     local inst="${ARMILORE_INSTANCE_NAME:-$id}"
-    [[ $inst =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] || { echo 'Invalid instance name' >&2; exit 2; }
+    [[ $inst =~ ^[a-z0-9][a-z0-9_-]{0,63}$ ]] || { echo 'Invalid instance name' >&2; exit 2; }
+    [[ ! -L $ARMILORE_DOCKER_DIR && ! -L $ARMILORE_DOCKER_APPS_DIR ]] || exit 1
     local project="armilore-$inst" dir="$ARMILORE_DOCKER_APPS_DIR/$inst"
     local cname="${ARMILORE_CONTAINER_NAME:-$project}"
     [[ $cname =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]] || { echo 'Invalid container name' >&2; exit 2; }
@@ -122,7 +171,8 @@ _compose_action() (
     if [[ $action == reconfigure && -z ${ARMILORE_CURRENT_NAME:-} ]]; then current_name="$project"; fi
     if [[ $action == rollback && -n ${ARMILORE_ROLLBACK_NAME:-} ]]; then cname="$ARMILORE_ROLLBACK_NAME"; fi
     [[ $cname =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ && $current_name =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]] || exit 2
-    export ARMILORE_CONTAINER_NAME="$cname"
+    export ARMILORE_CONTAINER_NAME="$cname" ARMILORE_INSTANCE_NAME="$inst"
+    local suffix="${ARMILORE_TAG_SUFFIX:-}"
     local file="$dir/docker-compose.yml" override="$dir/docker-compose.override.yml"
     local next="$dir/.env.next" override_next="$dir/docker-compose.override.next.yml"
     local compose_backup="$dir/docker-compose.prev.yml"
@@ -170,7 +220,9 @@ _compose_action() (
             *) state=error ;;
         esac
         image="$(docker inspect --format '{{.Config.Image}}' "$cname")"
-        printf '%s\t%s\n' "$state" "${image##*:}"
+        tag="${image##*:}"
+        [[ $tag == *"$suffix" ]] || { echo error; return; }
+        printf '%s\t%s\n' "$state" "${tag%"$suffix"}"
         return
     fi
 
@@ -232,7 +284,7 @@ _compose_action() (
                         fi
                         original_id="$(docker image inspect --format '{{.Id}}' "$old_image" 2>/dev/null)"
                         if [[ $old_image_id != "$original_id" ]]; then
-                            _pin_compose_image "$override" "$service_name" "$old_image_id" "$old_tag" || restored=0
+                            _pin_compose_image "$override" "$service_name" "$old_image_id" "$old_tag$suffix" || restored=0
                         fi
                         local restore=(docker compose -p "$project" --project-directory "$dir" -f "$file")
                         if [[ -f $override ]]; then restore+=(-f "$override"); fi
@@ -293,7 +345,7 @@ _compose_action() (
                     old_image="$(docker inspect --type container --format '{{.Config.Image}}' "$current_name")"
                     old_image_id="$(docker inspect --type container --format '{{.Image}}' "$current_name")"
                     old_tag="$(sed -n 's/^APP_IMAGE_TAG=//p' "$dir/.env")"
-                    [[ -n $old_tag && ${old_image##*:} == "$old_tag" ]] || { echo 'Running image and deployment differ' >&2; exit 1; }
+                    [[ -n $old_tag && ${old_image##*:} == "$old_tag$suffix" ]] || { echo 'Running image and deployment differ' >&2; exit 1; }
                 fi
                 snapshot="$(mktemp -d "$dir/.armilore-state-XXXXXXXX")"
                 cp -p "$file" "$dir/.env" "$snapshot/"
@@ -313,7 +365,12 @@ _compose_action() (
                 fi
                 IFS=, read -ra mount_dirs <<< "$mounts_csv"
                 for m in "${mount_dirs[@]}"; do
-                    if [[ -n $m ]]; then mkdir -p "$dir/$m"; fi
+                    [[ -n $m ]] || continue
+                    [[ $m =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ && ! -L $dir/$m ]] || {
+                        echo 'Invalid mount directory' >&2
+                        exit 1
+                    }
+                    mkdir -p "$dir/$m"
                 done
                 if [[ -n $custom_compose ]]; then
                     created=1
@@ -375,6 +432,11 @@ _compose_action() (
                 fi
             fi
 
+            if [[ $action == install || $action == reconfigure ]]; then
+                # Compose must be able to resolve absolute mounts outside the panel as well.
+                printf 'ARMILORE_ROOT=%s\nARMILORE_INSTANCE_NAME=%s\nARMILORE_CONTAINER_NAME=%s\n' \
+                    "$ARMILORE_ROOT" "$inst" "$cname" >> "$next"
+            fi
             wanted="$(sed -n 's/^APP_IMAGE_TAG=//p' "$next")"
             [[ $wanted =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || { echo "Missing or invalid image tag" >&2; exit 1; }
             if [[ $action == rebuild && $wanted != "${ARMILORE_REBUILD_TAG:?}" ]]; then
@@ -401,7 +463,7 @@ _compose_action() (
                 if [[ $(docker image inspect --format '{{.Id}}' "$original" 2>/dev/null || true) == "$previous_id" ]]; then
                     if [[ -f $override_next ]]; then sed -i '\|^    image: armilore-restore/|d' "$override_next"; fi
                 else
-                    _pin_compose_image "$override_next" "$service_name" "$previous_id" "$wanted"
+                    _pin_compose_image "$override_next" "$service_name" "$previous_id" "$wanted$suffix"
                 fi
             elif [[ $action == rebuild && $pull_flag == 0 && $missing == 0 ]] ||
                  [[ $action == reconfigure && $old_tag == "$wanted" ]]; then
@@ -414,7 +476,7 @@ _compose_action() (
                     # Changing the repository in the editor is an explicit image change.
                     keep_id=''
                 elif [[ $(docker image inspect --format '{{.Id}}' "$source_image" 2>/dev/null || true) != "$keep_id" ]]; then
-                    _pin_compose_image "$override_next" "$service_name" "$keep_id" "$wanted"
+                    _pin_compose_image "$override_next" "$service_name" "$keep_id" "$wanted$suffix"
                 fi
             fi
             if [[ -f $override_next ]]; then
@@ -427,6 +489,9 @@ _compose_action() (
             "${candidate[@]}" config -q
             if [[ $action != reconfigure && $action != rollback && $pull_flag != 0 ]]; then
                 "${candidate[@]}" pull
+            fi
+            if [[ $action == install ]] && declare -F prepare_install >/dev/null; then
+                prepare_install
             fi
             if [[ $action == rebuild ]]; then
                 _check_rebuild_target "$current_name" "$project" "$reviewed" || { echo 'Deployment changed during preparation' >&2; exit 1; }
@@ -467,7 +532,7 @@ _compose_action() (
                 exit 1
             fi
             observed="$(docker inspect --format '{{.Config.Image}}' "$cname")"
-            if [[ -z $wanted || ${observed##*:} != "$wanted" || $(docker inspect --format '{{.State.Running}}' "$cname") != "$expected_running" ]]; then
+            if [[ -z $wanted || ${observed##*:} != "$wanted$suffix" || $(docker inspect --format '{{.State.Running}}' "$cname") != "$expected_running" ]]; then
                 echo '[verify] failed' >&2
                 exit 1
             fi
@@ -550,6 +615,7 @@ _compose_action() (
                 "${compose[@]}" "${down_args[@]}"
             fi
             if [[ $del_data == 1 ]]; then
+                [[ -n ${ARMILORE_DOCKER_APPS_DIR:-} && $dir == "$ARMILORE_DOCKER_APPS_DIR/$inst" ]] || exit 1
                 rm -rf -- "$dir"
                 echo "Container and persistent host directories removed ($dir)"
             else

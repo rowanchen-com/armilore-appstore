@@ -57,7 +57,7 @@ groups:
         label: {"zh-CN":"MIME 类型 (gzip_types)","en":"MIME types (gzip_types)"}
         placeholder: "text/plain application/json ..."
   - id: brotli
-    label: {"en":"Brotli / Zstd","zh-CN":"Brotli / Zstd"}
+    label: {"en":"Brotli","zh-CN":"Brotli"}
     fields:
       - key: brotli
         label: {"zh-CN":"启用 Brotli (brotli)","en":"Enable Brotli (brotli)"}
@@ -77,26 +77,8 @@ groups:
           - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
           - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
           - {"value":"always","label":{"zh-CN":"始终","en":"always"}}
-      - key: zstd
-        label: {"zh-CN":"启用 Zstd (zstd)","en":"Enable Zstd (zstd)"}
-        type: select
-        options:
-          - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
-          - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
-      - key: zstd_comp_level
-        label: {"zh-CN":"Zstd 级别 1–22","en":"Zstd level 1–22"}
-        placeholder: "10"
-      - key: zstd_min_length
-        label: {"zh-CN":"Zstd 压缩起始大小 (zstd_min_length)","en":"Zstd Minimum response size (zstd_min_length)"}
-      - key: zstd_static
-        label: {"zh-CN":"Zstd 静态预压缩","en":"Static Zstd"}
-        type: select
-        options:
-          - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
-          - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
-          - {"value":"always","label":{"zh-CN":"始终","en":"always"}}
 preset:
-  values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6","brotli":"on","brotli_comp_level":"6","brotli_static":"on","zstd":"on","zstd_comp_level":"10","zstd_static":"on"}
+  values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6","brotli":"on","brotli_comp_level":"6","brotli_static":"on"}
   tiers:
     - min_mb: 0
       values: {"worker_connections":"10240","client_max_body_size":"50m"}

@@ -29,7 +29,7 @@ pub fn valid_locale(tag: &str) -> bool {
 }
 
 fn config_name(file: &str) -> bool {
-    ASSET.is_match(file) && !matches!(file, "data.yml" | "sources.ini" | "docker-compose.yml")
+    ASSET.is_match(file) && !matches!(file, "data.yml" | "docker-compose.yml")
 }
 
 pub fn require_file(path: &Path) -> Result<()> {
@@ -45,7 +45,7 @@ pub fn require_file(path: &Path) -> Result<()> {
 }
 
 pub fn yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    // A Value pass rejects duplicate keys before splitting shared and deployment fields.
+    // A Value pass rejects duplicate keys before deserializing typed fields.
     let raw = fs::read(path).with_context(|| path.display().to_string())?;
     let value: yaml_serde::Value =
         yaml_serde::from_slice(&raw).with_context(|| path.display().to_string())?;
@@ -83,7 +83,7 @@ fn allowed(path: &str) -> bool {
         .strip_prefix("versions/")
         .and_then(|p| p.split_once('/'))
     {
-        return releases::valid_name(version) && ASSET.is_match(file);
+        return releases::numeric(version) && ASSET.is_match(file);
     }
     matches!(
         rel,
@@ -166,6 +166,7 @@ pub fn validate(root: &Path) -> Result<()> {
         }
     }
     require_file(&root.join("shared/scripts/common.sh"))?;
+    require_file(&root.join("shared/scripts/container.sh"))?;
     // Shared scripts run in the caller's directory, including calls back to ./run.sh.
     let mut used = BTreeSet::new();
     for entry in scripts.keys().filter(|path| path.ends_with("/run.sh")) {

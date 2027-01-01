@@ -3,25 +3,23 @@ id: mysql
 name: MySQL
 version: "8.4.13"
 group: database
-kind: native
-deployment: standalone
+kind: container
+deployment: container
 compatibility:
   min_panel: "0.0.1"
   architectures: [amd64, arm64]
 lifecycle:
-  verify: installed
-  rollback: automatic
+  verify: running
+  rollback: automatic_and_manual
   upgrade_scope: series
 homepage: "https://www.mysql.com/"
-description: {"zh-CN":"MySQL，支持快速安装和源码编译，可管理账号权限、调整性能并备份数据库。","en":"Native MySQL with prebuilt and source installation, tuning, grants, and full or single-database backups."}
-capabilities: [database.sql]
+description: {"zh-CN":"MySQL 8.4 LTS，支持账号管理、性能调优和数据库备份。","en":"MySQL 8.4 LTS with account management, tuning and database backups."}
+capabilities: [container, container.rebuild, container.upgrade_backup, database.sql]
 workbench:
+  config_check: test
   tuning: innodb
-  service_units: [armilore-mysql]
-  config_path: ${ARMILORE_ROOT}/server/mysql/conf/my.cnf
-  log_path: ${ARMILORE_ROOT}/server/mysql/logs/error.log
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/my.cnf
   tune_fields:
-    - { key: port, section: mysqld, format: section_ini }
     - { key: max_connections, section: mysqld, format: section_ini }
     - { key: max_connect_errors, section: mysqld, format: section_ini }
     - { key: default_storage_engine, section: mysqld, format: section_ini }
@@ -48,11 +46,14 @@ workbench:
     - { key: slow_query_log, section: mysqld, format: section_ini }
     - { key: long_query_time, section: mysqld, format: section_ini }
 mounts:
-  - host: ${ARMILORE_ROOT}/server/mysql/data
-    description: {"zh-CN":"MySQL 数据存储目录","en":"MySQL data directory"}
-  - host: ${ARMILORE_ROOT}/server/mysql/logs
-    description: {"zh-CN":"MySQL 错误日志与慢查询日志","en":"MySQL error and slow query logs"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data
+    container: /var/lib/mysql
+    description: {"zh-CN":"数据目录","en":"Data directory"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: /etc/mysql/conf.d
+    description: {"zh-CN":"配置目录","en":"Configuration directory"}
 inventory:
+  client: mysql
   sql_import: true
   sql_copy: true
   diagnostics: mysql
@@ -72,26 +73,14 @@ inventory:
       label: {"zh-CN":"库级授权","en":"Schema grants"}
 actions:
   - id: install
-    label: {"zh-CN":"安装 MySQL","en":"Install MySQL"}
+    label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"镜像版本标签","en":"Image Tag"}
         type: select
         choices: catalog/versions
         required: true
-      - &build_method
-        key: build
-        label: {"zh-CN":"安装方式","en":"Installation method"}
-        type: select
-        options: [auto, source, prebuilt]
-        source_requirements: { min_ram_mb: 2048, min_disk_mb: 20480 }
-        default: auto
-        required: true
-        display:
-          auto: {"zh-CN":"快速安装，缺包时自动编译","en":"Prefer prebuilt, compile if absent"}
-          source: {"zh-CN":"源码编译","en":"Compile from source"}
-          prebuilt: {"zh-CN":"快速安装","en":"Quick install"}
-        hint: {"zh-CN":"快速安装需要 glibc 2.34 或更高版本。自动模式下，缺少兼容包时会改用源码编译。","en":"Quick install requires glibc 2.34 or later. Automatic mode builds from source if no compatible package is available."}
+        install_only: true
       - key: bind
         label: {"zh-CN":"监听地址","en":"Bind Address"}
         type: select
@@ -99,207 +88,68 @@ actions:
         default: "127.0.0.1"
         required: true
         display:
-          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
           "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
       - key: port
-        label: {"zh-CN":"服务端口","en":"Port"}
+        label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,4}"
         default: "3306"
+      - key: timezone
+        label: {"zh-CN":"容器时区","en":"Container time zone"}
+        type: select
+        options: ["Asia/Shanghai", "Asia/Taipei", "Asia/Hong_Kong", "Asia/Tokyo", "Asia/Ho_Chi_Minh", "UTC", "Europe/London", "Europe/Moscow", "America/New_York", "America/Los_Angeles"]
+        default: "Asia/Shanghai"
+        required: true
+      - key: database
+        install_only: true
+        label: {"zh-CN":"初始数据库（可选）","en":"Initial database (optional)"}
+        type: text
+        required: false
+        pattern: "[A-Za-z][A-Za-z0-9_]{0,63}"
+        hint: {"zh-CN":"仅在首次初始化数据目录时创建。用字母开头，可含数字和下划线。","en":"Created on first initialization only. Start with a letter and use letters, digits or underscores."}
       - key: innodb_buffer_pool_size
+        install_only: true
         label: {"zh-CN":"InnoDB 缓冲池","en":"InnoDB buffer pool"}
         type: select
         required: true
         options: [128M, 256M, 512M, 1G, 2G, 4G]
         default: 256M
       - key: root_password
-        label: {"zh-CN":"数据库管理员密码","en":"Root Password"}
+        install_only: true
+        label: {"zh-CN":"初始 root 密码","en":"Initial root password"}
         type: password
         required: true
         pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-        hint: {"zh-CN":"12–100 位强密码，用于 MySQL root 登录。","en":"12–100 character strong password for MySQL root."}
+        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"Use 12–100 letters, digits or _ ! @ % + = . : -"}
   - id: upgrade
+    label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
-    label: {"zh-CN":"升级 MySQL 版本","en":"Upgrade MySQL"}
     fields:
-      - key: version
-        label: {"zh-CN":"版本","en":"Version"}
+      - key: tag
+        label: {"zh-CN":"目标镜像标签","en":"Target Image Tag"}
         type: select
         choices: catalog/versions
         required: true
-      - *build_method
-  - id: list
-    label: {"zh-CN":"数据库列表","en":"List databases"}
-  - id: users
-    label: {"zh-CN":"用户列表","en":"List users"}
-  - id: create
-    resource: database
-    label: {"zh-CN":"创建数据库","en":"Create database"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: user
-    resource: database
-    label: {"zh-CN":"新增本地用户并授权","en":"Create user and grant"}
-    fields: &database_account_fields
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - key: password
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
-        label: {"zh-CN":"密码","en":"Password"}
-        type: password
-        required: true
-        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-      - &database_privilege
-        key: privilege
-        type: select
-        label: {"zh-CN":"授权范围","en":"Access"}
-        required: true
-        default: readonly
-        options: [readonly, readwrite, all]
-        display:
-          readonly: {"zh-CN":"只读","en":"Read only"}
-          readwrite: {"zh-CN":"读写","en":"Read and write"}
-          all: {"zh-CN":"库内全部权限","en":"Full database access"}
-        hint: {"zh-CN":"只增加权限。若要降级，请先撤销再重新授权。","en":"Grants add privileges. Revoke first to reduce access."}
-  - id: provision
-    resource: database
-    label: {"zh-CN":"建库并创建账号","en":"Create database and account"}
-    fields: *database_account_fields
-  - id: grant
-    resource: database
+  - id: rollback
+    label: {"zh-CN":"回退版本","en":"Rollback Version"}
     destructive: true
-    label: {"zh-CN":"授予库权限","en":"Grant schema privileges"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - *database_privilege
-  - id: tables
-    resource: database
-    label: {"zh-CN":"表与占用空间","en":"Table sizes"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: revoke
-    resource: database
-    destructive: true
-    label: {"zh-CN":"撤销库级授权","en":"Revoke schema privileges"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-  - id: password
-    resource: user
-    label: {"zh-CN":"修改密码","en":"Change password"}
-    destructive: true
-    fields:
-      - key: user
-        label: {"zh-CN":"用户名","en":"Username"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-      - key: password
-        hint: {"zh-CN":"12–100 位，可用字母、数字和 _ ! @ % + = . : -","en":"12–100 characters. Letters, numbers and _ ! @ % + = . : -"}
-        label: {"zh-CN":"密码","en":"Password"}
-        type: password
-        required: true
-        pattern: "[A-Za-z0-9_!@%+=.:-]{12,100}"
-  - id: drop-user
-    label: {"zh-CN":"删除账号","en":"Delete account"}
-    destructive: true
-    resource: user
-    fields:
-      - key: user
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,30}"
-        label: {"zh-CN":"用户名","en":"Username"}
-  - id: drop
-    resource: database
-    label: {"zh-CN":"备份并删除数据库","en":"Back up and drop database"}
-    destructive: true
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: backup
-    label: {"zh-CN":"备份全部","en":"Backup all"}
-  - id: dump
-    resource: database
-    label: {"zh-CN":"备份数据库","en":"Dump database"}
-    fields:
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-  - id: restore
-    resource: database
-    label: {"zh-CN":"恢复数据库","en":"Restore database"}
-    destructive: true
-    fields:
-      - key: target_mode
-        type: select
-        required: true
-        label: {"zh-CN":"恢复目标","en":"Destination"}
-        options: [existing, create]
-        default: existing
-        display:
-          existing: {"zh-CN":"已有空库","en":"Existing empty database"}
-          create: {"zh-CN":"新建数据库","en":"New database"}
-        hint: {"zh-CN":"新库使用默认设置。同名库已存在时会停止，导入失败会保留新库。","en":"New databases use defaults. An existing name stops creation. A failed import keeps the new database."}
-      - key: database
-        label: {"zh-CN":"数据库名称","en":"Database"}
-        type: text
-        required: true
-        pattern: "[a-z][a-z0-9_]{0,47}"
-      - key: archive
-        label: {"zh-CN":"SQL 文件名","en":"SQL file"}
-        type: text
-        required: true
-        pattern: "mysql-db-[a-z0-9_-]+\\.sql"
   - id: start
     label: {"zh-CN":"启动","en":"Start"}
   - id: restart
     label: {"zh-CN":"重启","en":"Restart"}
     destructive: true
+  - id: rebuild
+    label: {"zh-CN":"重建容器","en":"Rebuild Container"}
+    destructive: true
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
+  - id: test
+    label: {"zh-CN":"检查配置","en":"Check configuration"}
   - id: logs
-    label: {"zh-CN":"日志","en":"Logs"}
+    label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall
-    label: {"zh-CN":"卸载（保留数据目录）","en":"Uninstall (Keep Data)"}
+    label: {"zh-CN":"卸载","en":"Uninstall"}
     destructive: true
