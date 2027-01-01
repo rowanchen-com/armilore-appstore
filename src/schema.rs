@@ -92,7 +92,15 @@ pub struct Field {
     pub choices: String,
     pub suggest: String,
     pub option_platforms: BTreeMap<String, Vec<Platform>>,
+    pub source_requirements: Option<SourceRequirements>,
     pub display: BTreeMap<String, Labels>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceRequirements {
+    pub min_ram_mb: Option<u64>,
+    pub min_disk_mb: Option<u64>,
 }
 
 #[derive(Deserialize)]

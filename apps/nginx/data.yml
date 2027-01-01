@@ -68,6 +68,7 @@ actions:
         label: {"zh-CN":"安装方式","en":"Installation method"}
         type: select
         options: [source, prebuilt]
+        source_requirements: { min_disk_mb: 2048 }
         default: source
         required: true
         display:

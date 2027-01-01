@@ -198,6 +198,10 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
         );
     }
     let mut ids = BTreeSet::new();
+    let versioned = target
+        .actions
+        .iter()
+        .any(|a| a.id == "install" && a.resource.as_deref() == Some("version"));
     for action in &target.actions {
         ensure!(
             tree::NAME.is_match(&action.id) && ids.insert(action.id.as_str()),
@@ -246,6 +250,7 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
             &target.version,
             &c.architectures,
             &target.deployment,
+            versioned,
         )
         .with_context(|| format!("action {}", action.id))?;
     }
@@ -366,10 +371,7 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
     );
     if fastcgi {
         ensure!(
-            target
-                .actions
-                .iter()
-                .any(|a| a.id == "install" && a.resource.as_deref() == Some("version"))
+            versioned
                 && target
                     .actions
                     .iter()
@@ -476,6 +478,7 @@ fn check_action(
     default: &str,
     architectures: &[String],
     mode: &str,
+    versioned: bool,
 ) -> Result<()> {
     ensure!(localized(&action.label), "missing localized action label");
     if matches!(
@@ -560,6 +563,21 @@ fn check_action(
             f.key
         );
         let options = f.options.as_deref().unwrap_or_default();
+        if let Some(req) = &f.source_requirements {
+            ensure!(
+                matches!(action.id.as_str(), "install" | "upgrade")
+                    && f.key == "build"
+                    && f.r#type == "select"
+                    && options.iter().any(|option| option == "source"),
+                "source_requirements require an install or upgrade source build option"
+            );
+            ensure!(
+                (req.min_ram_mb.is_some() || req.min_disk_mb.is_some())
+                    && req.min_ram_mb != Some(0)
+                    && req.min_disk_mb != Some(0),
+                "specify at least one source requirement in positive MiB"
+            );
+        }
         if !f.option_platforms.is_empty() {
             ensure!(
                 matches!(action.id.as_str(), "install" | "upgrade")
@@ -612,7 +630,9 @@ fn check_action(
         );
     }
     ensure!(
-        resource.is_empty() || keys.contains(resource),
+        resource.is_empty()
+            || (versioned && action.id != "install" && resource == "version")
+            || keys.contains(resource),
         "unknown field reference {resource}"
     );
     Ok(())

@@ -140,11 +140,13 @@ mysql_dump_exec() {
     fi
 }
 
-# The prebuilt SQL packages link against Ubuntu 24.04 system libraries.
-sql_prebuilt_host() (
-    source /etc/os-release
-    [[ ${ID,,} == ubuntu && $VERSION_ID. == 24.04.* ]]
-)
+# The host provides the loader and glibc; the archive carries other linked libraries.
+sql_prebuilt_host() {
+    local libc
+    libc="$(getconf GNU_LIBC_VERSION 2>/dev/null)" || return 1
+    [[ $libc =~ ^glibc[[:space:]]+([0-9]+\.[0-9]+(\.[0-9]+)*)$ ]] || return 1
+    printf '%s\n' 2.34 "${BASH_REMATCH[1]}" | sort -V -C
+}
 
 sql_archive() {
     local method="${ARG_BUILD:-auto}" tag="${ARMILORE_RELEASE_TAG:?}" status sums
@@ -153,24 +155,36 @@ sql_archive() {
         method=source
         if sql_prebuilt_host; then
             sums="$(armilore_download_url "$tag" SHA256SUMS.txt)"
-            status="$(curl -q --proto '=https' --proto-redir '=https' -sSLI --retry 2 \
-                --connect-timeout 15 --max-time 50 -o /dev/null -w '%{http_code}' "$sums")"
+            if ! status="$(curl -q --proto '=https' --proto-redir '=https' -sSLI --retry 2 \
+                --connect-timeout 15 --max-time 50 -o /dev/null -w '%{http_code}' "$sums")"; then
+                echo "Cannot download $tag/SHA256SUMS.txt" >&2
+                return 1
+            fi
             case "$status" in
                 200) method=prebuilt ;;
                 404) echo "No published $tag yet. Compiling from pinned source." ;;
                 *) echo "Package lookup failed (HTTP $status)" >&2; return 1 ;;
             esac
+        else
+            echo "No published package for this libc yet. Compiling from pinned source."
         fi
     fi
     case "$method" in
         source) host_compile "$product" "$ver" "$bundle" "$arch" ;;
         prebuilt)
             sql_prebuilt_host || {
-                echo "Select source on systems other than Ubuntu 24.04" >&2; return 2; }
-            armilore_fetch_verified "$tag" "$name" "$bundle"
-            (export DEBIAN_FRONTEND=noninteractive
-             apt-get update -qq
-             apt-get install -y --no-remove --no-install-recommends libaio1t64 libnuma1 libtinfo6 libevent-core-2.1-7t64 libtirpc3t64 libxml2 libncurses6 liblz4-1 libcurl4t64 libpcre2-8-0 libssl3t64) </dev/null ;;
+                echo "Prebuilt packages require glibc 2.34 or newer." >&2; return 2; }
+            armilore_fetch_verified "$tag" "$name" "$bundle" || return 1
+            # Older releases share the tag but lack bundled libraries. Only
+            # fall back after a verified download, never on network/hash errors.
+            if [[ $(tar -xOzf "$bundle" --occurrence=1 lib/.armilore-glibc 2>/dev/null) != GLIBC_2.34 ]]; then
+                if [[ ${ARG_BUILD:-auto} != auto ]]; then
+                    echo "No compatible prebuilt package for $tag. Select a source build." >&2
+                    return 2
+                fi
+                echo "No published portable $tag yet. Compiling from pinned source."
+                host_compile "$product" "$ver" "$bundle" "$arch"
+            fi ;;
         *) return 2 ;;
     esac
 }

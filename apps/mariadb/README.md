@@ -1,6 +1,6 @@
 # MariaDB
 
-Quick install is available on Ubuntu 24.04. With automatic fallback enabled, other systems and versions without a package compile from source. Allow at least 20 GiB of temporary space and 2800 MiB of available RAM for compilation.
+Quick install uses a verified package with bundled libraries on supported systems with glibc 2.34 or later. Automatic mode builds from source if a compatible package is missing. Download and checksum failures stop the installation. A source build requires at least 2048 MiB of available RAM and 20 GiB of free space in `/var/tmp`.
 
 ## Standalone installation
 

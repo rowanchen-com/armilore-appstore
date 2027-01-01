@@ -36,7 +36,8 @@ esac
 [[ ${#sources[@]} == 1 && -f ${sources[0]} ]]
 cmake -G Ninja -S "${sources[0]%/*}" -B "$WORK/build" "${opts[@]}"
 cmake --build "$WORK/build" --parallel "$jobs"
-DESTDIR="$WORK/destdir" cmake --install "$WORK/build"
+# Let CMake strip installed binary targets, leaving scripts and symlinks intact.
+DESTDIR="$WORK/destdir" cmake --install "$WORK/build" --strip
 daemon=mysqld
 parts=(bin lib share VERSION)
 if [[ $PRODUCT == mariadb ]]; then
@@ -44,6 +45,11 @@ if [[ $PRODUCT == mariadb ]]; then
     [[ -x $stage/scripts/mariadb-install-db ]]
     parts+=(scripts)
 fi
+if [[ -n ${BUNDLE_LIBS:-} ]]; then
+    bash "$BUNDLE_LIBS" "$stage"
+fi
+# Verify the staged daemon and clients without build-host loader overrides.
+unset LD_LIBRARY_PATH LD_PRELOAD
 for exe in "$daemon" mysql mysqldump; do
     "$stage/bin/$exe" --no-defaults --version
 done

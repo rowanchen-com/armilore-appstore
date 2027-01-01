@@ -114,21 +114,25 @@ build_deps() (
 # The root-owned recipes are copied from the same pinned catalog snapshot as run.sh.
 host_compile() (
     local product="$1" version="$2" dest="$3" arch="$4" recipe prefix="$1"
-    local jobs=1 free available required=2048 scratch unit per_job=900
+    local jobs=1 free available required=2048 scratch unit per_job=900 min_ram=2048
     [[ ${ARMILORE_SOURCE_SHA256:-} =~ ^[0-9a-f]{64}$ ]] || { echo "Missing pinned source digest. Update the panel and catalog." >&2; exit 2; }
     recipe="../$(source_recipe "$product")" || exit 2
     available="$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo)"
     case "${recipe##*/}" in
         compile-sql.sh)
             required=20480
+            # Admit small hosts with one worker, keep the conservative parallelism budget.
             per_job=2800
-            (( available >= per_job )) || { echo "Insufficient available RAM for SQL compilation. Select a prebuilt package." >&2; exit 1; }
+            if (( available < min_ram )); then
+                echo "Insufficient available RAM for SQL compilation (need at least $min_ram MiB, available $available MiB). Select a prebuilt package." >&2
+                exit 1
+            fi
             ;;
         compile-php.sh) required=4096 ;;
     esac
     [[ $product == nginx ]] || prefix="$product-$version"
-    free="$(df -Pm /var/tmp | awk 'NR==2 {print $4}')"
-    (( free >= required )) || { echo "Need at least $required MiB free in /var/tmp" >&2; exit 1; }
+    free="$(df -Pk /var/tmp | awk 'NR==2 {print int($4/1024)}')"
+    (( free >= required )) || { echo "Need at least $required MiB free in /var/tmp (available $free MiB)" >&2; exit 1; }
     jobs=$((available / per_job))
     (( jobs > 0 )) || jobs=1
     (( jobs <= 8 )) || jobs=8

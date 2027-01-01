@@ -22,7 +22,7 @@
 
 `armilore-appstore` supplies manifests, configuration defaults and lifecycle scripts for [Armilore](https://github.com/rowanchen-com/armilore). The panel renders site configurations in Rust. [armilore-packages](https://github.com/rowanchen-com/armilore-packages) builds and hosts precompiled binaries using the same dependency lists and recipes as local installations.
 
-Supported hosts (amd64 and arm64) include Debian 12/13, Ubuntu 22.04/24.04/26.04 LTS, Rocky Linux 9/10, AlmaLinux 9/10 and OpenCloudOS 9. Nginx and PHP packages are built on AlmaLinux 9. MySQL, MariaDB and Percona packages target Ubuntu 24.04 only. Other supported systems build them locally. See [MongoDB](apps/mongodb/README.md) for its platform list.
+Supported hosts (amd64 and arm64) include Debian 12/13, Ubuntu 22.04/24.04/26.04 LTS, Rocky Linux 9/10, AlmaLinux 9/10 and OpenCloudOS 9. New Nginx, PHP, MySQL, MariaDB and Percona packages are built on AlmaLinux 9 and require glibc 2.34 or later. SQL automatic mode falls back to a source build when a compatible archive is missing. Rebuild both SQL architectures before switching the live catalog. See [MongoDB](apps/mongodb/README.md) for its platform list.
 
 For PHP source builds and extensions, the recipes use EPEL on Rocky Linux and AlmaLinux, or EPOL on OpenCloudOS 9. They install the extra repository package if it is missing. CRB is enabled only for the dependency transaction on Rocky Linux and AlmaLinux.
 
@@ -49,7 +49,7 @@ Declare `restore.archive` as a required text field. Start its filename `pattern`
 | **Web server** | `nginx` | `standalone` | Build locally by default, with optional prebuilt packages |
 | **Runtimes** | `php` | `standalone` | `8.2.37`, `8.3.38`, `8.4.29` (default), `8.5.14`, `8.6.1` — Multi-version standalone PHP-FPM + official PIE installer |
 | **Databases** | `mysql` | `standalone` | 8.4.13 by default. Standalone versions also include 8.0.46 and 9.7.4 |
-| **Databases** | `mariadb`, `percona` | `standalone` | Prefer Armilore releases on Ubuntu 24.04, compile if absent |
+| **Databases** | `mariadb`, `percona` | `standalone` | Prefer portable Armilore packages, compile if absent |
 | **Databases** | `postgresql` | `standalone` | Meson build with optional extensions and per-database restore |
 | **Caches** | `redis`, `valkey`, `memcached` | `standalone` | Source builds with local access |
 | **Databases and search** | `mongodb`, `clickhouse`, `opensearch`, `elasticsearch` | `standalone` | Verified upstream archives selected by platform |

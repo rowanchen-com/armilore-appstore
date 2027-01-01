@@ -22,7 +22,7 @@
 
 `armilore-appstore` 维护 [Armilore](https://github.com/rowanchen-com/armilore) 的应用清单、默认配置和生命周期脚本。面板用 Rust 生成站点配置。[armilore-packages](https://github.com/rowanchen-com/armilore-packages) 负责构建和托管预编译包，与主机本地编译共用依赖清单和构建脚本。
 
-支持 Debian 12/13、Ubuntu 22.04/24.04/26.04 LTS、Rocky Linux 9/10、AlmaLinux 9/10 和 OpenCloudOS 9，架构为 amd64 或 arm64。Nginx、PHP 预编译包基于 AlmaLinux 9。MySQL、MariaDB、Percona 的预编译包仅用于 Ubuntu 24.04，其他支持的系统使用本机编译。MongoDB 的可用平台见[应用说明](apps/mongodb/README_zh.md)。
+支持 Debian 12/13、Ubuntu 22.04/24.04/26.04 LTS、Rocky Linux 9/10、AlmaLinux 9/10 和 OpenCloudOS 9，架构为 amd64 或 arm64。Nginx、PHP、MySQL、MariaDB 和 Percona 的新预编译包均基于 AlmaLinux 9，要求 glibc 2.34 及以上版本。SQL 自动模式在缺少兼容包时回退到源码编译。切换线上商店前应先重建两种架构的 SQL 包。MongoDB 的可用平台见[应用说明](apps/mongodb/README_zh.md)。
 
 在 Rocky Linux、AlmaLinux 上编译 PHP 或安装扩展需要 EPEL，在 OpenCloudOS 9 上使用 EPOL。缺少扩展仓库时，配方会安装对应的仓库软件包。Rocky Linux 和 AlmaLinux 仅在安装依赖时临时启用 CRB。
 
@@ -49,7 +49,7 @@
 | **Web 服务** | `nginx` | `standalone` | 默认本机编译，可选预编译包 |
 | **运行环境** | `php` | `standalone` | `8.2.37`、`8.3.38`、`8.4.29`（默认）、`8.5.14`、`8.6.1` — 多版本独立 PHP-FPM + 官方 PIE 扩展管理器 |
 | **数据库** | `mysql` | `standalone` | 默认 8.4.13，独立版可选 8.0.46 和 9.7.4 |
-| **数据库** | `mariadb`、`percona` | `standalone` | Ubuntu 24.04 优先 Armilore 制品，缺包时本机编译 |
+| **数据库** | `mariadb`、`percona` | `standalone` | 优先使用 Armilore 通用预编译包，缺包时本机编译 |
 | **数据库** | `postgresql` | `standalone` | Meson 构建，支持选装扩展和单库恢复 |
 | **缓存** | `redis`、`valkey`、`memcached` | `standalone` | 本机编译，默认监听回环地址 |
 | **数据库与搜索** | `mongodb`、`clickhouse`、`opensearch`、`elasticsearch` | `standalone` | 按平台下载版本目录中固定的上游制品 |

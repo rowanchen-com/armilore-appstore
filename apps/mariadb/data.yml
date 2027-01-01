@@ -84,16 +84,14 @@ actions:
         label: {"zh-CN":"安装方式","en":"Installation method"}
         type: select
         options: [auto, source, prebuilt]
-        option_platforms:
-          prebuilt: &binary_hosts [{ id: ubuntu, series: "24.04" }]
-          auto: *binary_hosts
+        source_requirements: { min_ram_mb: 2048, min_disk_mb: 20480 }
         default: auto
         required: true
         display:
           auto: {"zh-CN":"快速安装，缺包时自动编译","en":"Prefer prebuilt, compile if absent"}
           source: {"zh-CN":"源码编译","en":"Compile from source"}
           prebuilt: {"zh-CN":"快速安装","en":"Quick install"}
-        hint: {"zh-CN":"快速安装适用于 Ubuntu 24.04。源码编译至少需要 20 GiB 临时空间和 2800 MiB 可用内存。","en":"Prebuilt for Ubuntu 24.04. Building requires 20 GiB of scratch space and 2800 MiB of available RAM."}
+        hint: {"zh-CN":"快速安装需要 glibc 2.34 或更高版本。自动模式下，缺少兼容包时会改用源码编译。","en":"Quick install requires glibc 2.34 or later. Automatic mode builds from source if no compatible package is available."}
       - key: bind
         label: {"zh-CN":"监听地址","en":"Bind Address"}
         type: select
