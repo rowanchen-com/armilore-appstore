@@ -321,13 +321,8 @@ fn check_workbench(target: &Manifest) -> Result<()> {
         );
     }
     if web {
-        let tuning = if target.has("web.brotli") {
-            "nginx"
-        } else {
-            "nginx-basic"
-        };
         ensure!(
-            wb.tuning == tuning && wb.config_path == format!("{INSTANCE}/conf/nginx.conf"),
+            wb.tuning == "nginx" && wb.config_path == format!("{INSTANCE}/conf/nginx.conf"),
             "invalid web server configuration or tuning"
         );
     }

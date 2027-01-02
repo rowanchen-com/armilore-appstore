@@ -6,9 +6,9 @@
 
 ## 选择扩展
 
-镜像始终启用 OPcache、PDO MySQL、MySQLi、PDO PostgreSQL、mbstring、GD、zip、intl、bcmath 和 exif。默认模板额外启用 sockets、SOAP、XSL、calendar、gettext、Redis 和 Imagick。也可选择 WordPress、Laravel、Flarum 或开发调试模板，再按需调整。清空可选项后，仅保留必装扩展和 PHP 内置模块。不同 PHP 版本支持的扩展有所差异。
+镜像始终启用 OPcache、PDO MySQL、MySQLi、PDO PostgreSQL、mbstring、GD、zip、intl、bcmath 和 exif。三个 PHP 版本的默认模板均额外启用 sockets、SOAP、XSL、calendar、gettext、pcntl、shmop、sysvsem、Redis 和 Imagick。也可选择 WordPress、Laravel、Flarum、PbootCMS、SeaCMS、Typecho 或开发调试模板，再按需调整。选择 PHP 8.6 时，面板会跳过模板中不兼容的扩展。清空可选项后，仅保留必装扩展和 PHP 内置模块。
 
-工作台显示 PHP 实际加载的模块和镜像提供的扩展。启用预编译扩展时，面板会在 `docker/apps/<实例名>/` 下写入 `conf/extensions-enabled/10-<扩展名>.ini`，停用时移除该文件。面板先检查 PHP-FPM 配置和模块加载情况，再平滑重载。重建容器后仍保留选择。自定义 INI 请放在最后扫描的 `conf/conf.d/`，避免在此重复启用同一模块。
+工作台显示 PHP 实际加载的模块，区分官方内置、官方核心、官方预编译、第三方预编译和自定义 PIE 扩展。启用预编译扩展时，面板会在 `docker/apps/<实例名>/` 下写入 `conf/extensions-enabled/10-<扩展名>.ini`，停用时移除该文件。面板先检查 PHP-FPM 配置和模块加载情况，再平滑重载。重建容器后仍保留选择。自定义 INI 请放在最后扫描的 `conf/conf.d/`，避免在此重复启用同一模块。
 
 ## 自定义 PIE 包
 

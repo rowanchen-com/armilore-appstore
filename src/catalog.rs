@@ -26,7 +26,6 @@ pub fn panel_version(s: &str) -> Result<Version> {
 
 pub fn validate(root: &Path, panel: Option<&Version>) -> Result<usize> {
     tree::validate(root)?;
-    validate_compose(root)?;
     let mut products = Vec::new();
     for entry in fs::read_dir(root)? {
         let entry = entry?;
@@ -40,66 +39,6 @@ pub fn validate(root: &Path, panel: Option<&Version>) -> Result<usize> {
     validate_graph(&products)?;
     check_tuning_files(root, &products)?;
     Ok(products.len())
-}
-
-fn validate_compose(root: &Path) -> Result<()> {
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Translation {
-        name: Option<String>,
-        description: String,
-    }
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Template {
-        id: String,
-        name: String,
-        category: String,
-        description: String,
-        #[serde(default)]
-        translations: BTreeMap<String, Translation>,
-        yaml: String,
-    }
-    let templates: Vec<Template> = tree::yaml(&root.join("shared/compose.yml"))?;
-    let mut ids = BTreeSet::new();
-    for t in templates {
-        ensure!(
-            tree::NAME.is_match(&t.id)
-                && ids.insert(t.id.clone())
-                && !t.name.trim().is_empty()
-                && !t.category.is_empty()
-                && !t.description.trim().is_empty()
-                && t.yaml.len() <= 256 * 1024,
-            "invalid or repeated Compose template {}",
-            t.id
-        );
-        ensure!(
-            t.translations
-                .get("zh-CN")
-                .is_some_and(|text| !text.description.trim().is_empty()),
-            "{}: missing Simplified Chinese Compose translation",
-            t.id
-        );
-        for (locale, text) in &t.translations {
-            ensure!(
-                tree::valid_locale(locale)
-                    && text
-                        .name
-                        .as_ref()
-                        .is_none_or(|name| !name.trim().is_empty())
-                    && !text.description.trim().is_empty(),
-                "{}: invalid Compose translation for {locale}",
-                t.id
-            );
-        }
-        let data: yaml_serde::Value = yaml_serde::from_str(&t.yaml)?;
-        ensure!(
-            data["services"].as_mapping().is_some_and(|m| !m.is_empty()),
-            "{}: missing services",
-            t.id
-        );
-    }
-    Ok(())
 }
 
 fn read_product(dir: &Path, panel: Option<&Version>) -> Result<Manifest> {

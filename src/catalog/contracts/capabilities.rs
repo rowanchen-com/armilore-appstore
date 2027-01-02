@@ -203,7 +203,7 @@ mod tests {
     #[test]
     fn tuning_fields_and_forms_are_checked_in_both_directions() {
         let tuning = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/shared/tuning");
-        for id in ["memcached", "mongodb", "redis", "openresty", "nginx"] {
+        for id in ["memcached", "mongodb", "redis", "openresty"] {
             let mut workbench = package(id).workbench.unwrap();
             let path = tuning.join(format!("{}.yml", workbench.tuning));
             super::super::validate_tuning(&path, &workbench).unwrap();
@@ -215,9 +215,20 @@ mod tests {
     #[test]
     fn runtime_inventory_includes_all_builtin_templates() {
         let catalog = package("php").workbench.unwrap().extensions.unwrap();
-        for id in ["default", "wordpress", "laravel", "flarum", "dev"] {
-            assert!(catalog.presets.iter().any(|preset| preset.id == id));
-        }
+        let ids: Vec<_> = catalog.presets.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "default",
+                "wordpress",
+                "laravel",
+                "flarum",
+                "pbootcms",
+                "seacms",
+                "typecho",
+                "dev",
+            ]
+        );
         assert_eq!(catalog.core.len(), 10);
         assert_eq!(catalog.optional.len(), 26);
     }

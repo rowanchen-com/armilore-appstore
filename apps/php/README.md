@@ -6,9 +6,9 @@ Select the instance in the site's PHP settings. FPM listens only on `docker/run/
 
 ## Choosing extensions
 
-The image keeps OPcache, PDO MySQL, MySQLi, PDO PostgreSQL, mbstring, GD, zip, intl, bcmath and exif enabled. The Default preset adds sockets, SOAP, XSL, calendar, gettext, Redis and Imagick. You can also start from WordPress, Laravel, Flarum or Development, then adjust the selection. Clearing all optional choices leaves only the required modules and PHP built-ins. Availability depends on the PHP version.
+The image keeps OPcache, PDO MySQL, MySQLi, PDO PostgreSQL, mbstring, GD, zip, intl, bcmath and exif enabled. The Default preset adds sockets, SOAP, XSL, calendar, gettext, pcntl, shmop, sysvsem, Redis and Imagick on all three PHP versions. You can also start from WordPress, Laravel, Flarum, PbootCMS, SeaCMS, Typecho or Development, then adjust the selection. When you select PHP 8.6, the panel skips unsupported extensions in these presets. Clearing all optional choices leaves only the required modules and PHP built-ins.
 
-The workbench lists the modules loaded by PHP and the extensions available in the image. Enabling a prebuilt module writes `conf/extensions-enabled/10-<name>.ini` under `docker/apps/<instance>/`. Disabling it removes that file. The panel checks PHP-FPM configuration and loaded modules before a graceful reload. The settings survive container recreation. Keep your own INI files in `conf/conf.d/`, which PHP scans last. Avoid enabling the same module there.
+The workbench lists the modules loaded by PHP. It distinguishes built-ins, required core extensions, official and third-party prebuilt modules, and custom PIE packages. Enabling a prebuilt module writes `conf/extensions-enabled/10-<name>.ini` under `docker/apps/<instance>/`. Disabling it removes that file. The panel checks PHP-FPM configuration and loaded modules before a graceful reload. The settings survive container recreation. Keep your own INI files in `conf/conf.d/`, which PHP scans last. Avoid enabling the same module there.
 
 ## Custom PIE packages
 

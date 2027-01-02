@@ -6,7 +6,7 @@ Every entry is a Docker Compose project. Each installation has its own instance 
 
 | Role | Applications | Image source |
 | --- | --- | --- |
-| Web | OpenResty, Nginx | `ghcr.io/armilore/openresty`, `nginx` |
+| Web | OpenResty | `ghcr.io/armilore/openresty` |
 | FastCGI | PHP 8.4, 8.5, 8.6 | `ghcr.io/armilore/php:<version>-fpm` |
 | SQL | MySQL 8.4, MariaDB, PostgreSQL | `mysql`, `mariadb`, `postgres` |
 | Key-value and document stores | Redis, Memcached, MongoDB | `redis`, `memcached`, `mongo` |
@@ -16,13 +16,13 @@ Every entry is a Docker Compose project. Each installation has its own instance 
 
 Install Docker Engine and the Compose plugin on Linux amd64 or arm64. Publish both [custom images](https://github.com/armilore/containers) publicly before deploying the matching catalog. Each `apps/<id>/versions/<version>/data.yml` records the exact image used by its adjacent Compose template.
 
-The project directory is `${ARMILORE_ROOT}/docker/apps/<instance>`. Treat its `.env` and backups as secrets. Web engines and PHP use host networking and identical absolute paths on both sides of each bind mount. Choose one web engine per listening port. Sites live in `sites/`, certificates in `panel/cert/sites/`, and shared state in `docker/sites-runtime/`. PHP listens on `docker/run/php/<instance>/php-fpm.sock`.
+The project directory is `${ARMILORE_ROOT}/docker/apps/<instance>`. Treat its `.env` and backups as secrets. OpenResty and PHP use host networking and identical absolute paths on both sides of each bind mount. Assign each listening port to one instance only. Sites live in `sites/`, certificates in `panel/cert/sites/`, and shared state in `docker/sites-runtime/`. PHP listens on `docker/run/php/<instance>/php-fpm.sock`.
 
 Before replacing an existing database, export the data with its original tools. Import into a separate supported instance and verify the data before switching clients. A catalog refresh does not convert existing services or migrate database files.
 
 ## Instance capabilities
 
-The web engine recipes expose local connection counters and default HTTPS protection. OpenResty also reads its module list from the image. PHP offers version-aware extension presets and persists the enabled modules per instance. Review custom PIE packages before installation. They execute build steps in a derived image on the Docker host. Deploy the matching images first and use a panel that understands these capabilities.
+OpenResty is the only web engine in the catalog. It reports local connection counts, protects the default HTTPS listener and reads its module list from the image. PHP offers version-aware extension presets and persists the enabled modules per instance. Review custom PIE packages before installation. They execute build steps in a derived image on the Docker host. Deploy the matching images first and use a panel that understands these capabilities.
 
 ## Catalog checks
 

@@ -72,7 +72,8 @@ _write_compose_override() {
     {
         printf 'services:\n'
         printf '  %s:\n' "$service_name"
-        [[ -n $cname ]] && printf '    container_name: %s\n' "$cname"
+        # A valid instance name can also be a YAML number or boolean.
+        [[ -n $cname ]] && printf '    container_name: "%s"\n' "$cname"
         [[ -n $restart ]] && printf '    restart: "%s"\n' "$restart"
         [[ -n $cpu ]] && printf '    cpus: %s\n' "$cpu"
         if [[ -n $mem ]]; then printf '    mem_limit: %s\n' "$mem"; fi
@@ -86,7 +87,7 @@ _clear_compose_image() {
     local dest="$1" name="$2"
     sed -i '/^    image: /d' "$dest" || return 1
     if ! grep -Eq '^    [a-z_]+:' "$dest"; then
-        printf '    container_name: %s\n' "$name" >> "$dest"
+        printf '    container_name: "%s"\n' "$name" >> "$dest"
     fi
 }
 
@@ -212,7 +213,8 @@ _compose_action() (
         fi
         if [[ -f $override ]]; then
             local saved_cname
-            saved_cname="$(sed -n 's/^[[:space:]]*container_name:[[:space:]]*//p' "$override" | head -n1)"
+            # Earlier overrides stored the same value without quotes.
+            saved_cname="$(sed -nE 's/^[[:space:]]*container_name:[[:space:]]*"?([A-Za-z0-9][A-Za-z0-9_.-]{0,127})"?[[:space:]]*$/\1/p' "$override" | head -n1)"
             [[ -n $saved_cname ]] && cname="$saved_cname"
         fi
         if ! state="$(docker inspect --type container --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cname" 2>/dev/null)"; then
@@ -230,7 +232,7 @@ _compose_action() (
             exited*|created*) state=stopped ;;
             *) state=error ;;
         esac
-        image="$(docker inspect --format '{{.Config.Image}}' "$cname")"
+        image="$(docker inspect --type container --format '{{.Config.Image}}' "$cname")"
         tag="${image##*:}"
         [[ $tag == *"$suffix" ]] || { echo error; return; }
         printf '%s\t%s\n' "$state" "${tag%"$suffix"}"
@@ -374,7 +376,7 @@ _compose_action() (
                     echo "Existing Compose configuration in $dir; select a different instance name" >&2
                     exit 1
                 fi
-                if docker inspect "$cname" >/dev/null 2>&1; then
+                if docker inspect --type container "$cname" >/dev/null 2>&1; then
                     echo "Container $cname already exists" >&2
                     exit 1
                 fi
@@ -556,8 +558,8 @@ _compose_action() (
                 echo '[verify] container was not recreated' >&2
                 exit 1
             fi
-            observed="$(docker inspect --format '{{.Config.Image}}' "$cname")"
-            if [[ -z $wanted || ${observed##*:} != "$wanted$suffix" || $(docker inspect --format '{{.State.Running}}' "$cname") != "$expected_running" ]]; then
+            observed="$(docker inspect --type container --format '{{.Config.Image}}' "$cname")"
+            if [[ -z $wanted || ${observed##*:} != "$wanted$suffix" || $(docker inspect --type container --format '{{.State.Running}}' "$cname") != "$expected_running" ]]; then
                 echo '[verify] failed' >&2
                 exit 1
             fi

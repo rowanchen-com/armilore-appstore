@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Read the manifest in the selected image, including for a stopped deployment.
-# Neither the panel host nor the stock Nginx image needs a JSON processor.
+# Use the image's LuaJIT and cjson so the host needs no JSON processor.
 web_modules() {
     local mode="$1" selection="${2:-}"
     [[ -n $module_dir ]] || return 2

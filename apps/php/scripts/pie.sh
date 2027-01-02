@@ -83,9 +83,11 @@ DOCKERFILE
 
 php_initial_selection() {
     local base="$1" enabled="$dir/conf/extensions-enabled" kind name selection
-    # The unset case preserves the old image's defaults. An explicit empty
-    # selection requests just the locked core.
-    selection="$(php_inventory select "$base" "${ARG_EXTENSIONS-sockets,soap,xsl,calendar,gettext,redis,imagick}")"
+    local defaults=sockets,soap,xsl,calendar,gettext,pcntl,shmop,sysvsem,redis,imagick
+    # Preserve the old image defaults on the first upgrade to a managed catalog.
+    # An explicitly empty selection always requests just the locked core.
+    if [[ $action == upgrade ]]; then defaults=sockets,soap,xsl,calendar,gettext,redis,imagick; fi
+    selection="$(php_inventory select "$base" "${ARG_EXTENSIONS-$defaults}")"
     mkdir -m 0755 "$php_stage/new"
     while IFS=' ' read -r kind name; do
         case "$kind" in

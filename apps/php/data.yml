@@ -150,20 +150,29 @@ workbench:
         description: {"zh-CN":"读写 Excel 工作簿","en":"Read and write Excel workbooks"}
     presets:
       - id: default
-        label: {"zh-CN":"默认","en":"Default"}
-        extensions: [sockets, soap, xsl, calendar, gettext, redis, imagick]
+        label: {"zh-CN":"默认","zh-TW":"預設","en":"Default","ja":"デフォルト","ko":"기본값","de":"Standard","fr":"Par défaut","ru":"По умолчанию","vi":"Mặc định"}
+        extensions: [sockets, soap, xsl, calendar, gettext, pcntl, shmop, sysvsem, redis, imagick]
       - id: wordpress
-        label: {"zh-CN":"WordPress","en":"WordPress"}
-        extensions: [redis, imagick, apcu]
+        label: {"zh-CN":"WordPress","zh-TW":"WordPress","en":"WordPress","ja":"WordPress","ko":"WordPress","de":"WordPress","fr":"WordPress","ru":"WordPress","vi":"WordPress"}
+        extensions: [imagick, redis, apcu, memcached, igbinary, shmop]
       - id: laravel
-        label: {"zh-CN":"Laravel","en":"Laravel"}
-        extensions: [redis, pcntl, sockets, apcu]
+        label: {"zh-CN":"Laravel","zh-TW":"Laravel","en":"Laravel","ja":"Laravel","ko":"Laravel","de":"Laravel","fr":"Laravel","ru":"Laravel","vi":"Laravel"}
+        extensions: [redis, pcntl, sockets, apcu, imagick, igbinary]
       - id: flarum
-        label: {"zh-CN":"Flarum","en":"Flarum"}
-        extensions: [redis, imagick, sockets]
+        label: {"zh-CN":"Flarum","zh-TW":"Flarum","en":"Flarum","ja":"Flarum","ko":"Flarum","de":"Flarum","fr":"Flarum","ru":"Flarum","vi":"Flarum"}
+        extensions: [redis, imagick, sockets, apcu]
+      - id: pbootcms
+        label: {"zh-CN":"PbootCMS","zh-TW":"PbootCMS","en":"PbootCMS","ja":"PbootCMS","ko":"PbootCMS","de":"PbootCMS","fr":"PbootCMS","ru":"PbootCMS","vi":"PbootCMS"}
+        extensions: [imagick, sockets]
+      - id: seacms
+        label: {"zh-CN":"SeaCMS","zh-TW":"SeaCMS","en":"SeaCMS","ja":"SeaCMS","ko":"SeaCMS","de":"SeaCMS","fr":"SeaCMS","ru":"SeaCMS","vi":"SeaCMS"}
+        extensions: [sockets]
+      - id: typecho
+        label: {"zh-CN":"Typecho","zh-TW":"Typecho","en":"Typecho","ja":"Typecho","ko":"Typecho","de":"Typecho","fr":"Typecho","ru":"Typecho","vi":"Typecho"}
+        extensions: [imagick, redis]
       - id: dev
-        label: {"zh-CN":"开发调试","en":"Development"}
-        extensions: [sockets, pcntl, redis, xdebug]
+        label: {"zh-CN":"开发调试","zh-TW":"開發與除錯","en":"Development","ja":"開発・デバッグ","ko":"개발 및 디버깅","de":"Entwicklung","fr":"Développement","ru":"Разработка","vi":"Phát triển"}
+        extensions: [sockets, soap, xsl, calendar, gettext, pcntl, gmp, shmop, sysvmsg, sysvsem, sysvshm, pgsql, redis, imagick, apcu, memcached, igbinary, msgpack, zstd, swoole, xdebug]
   config_check: test-reload
   tuning: php
   fastcgi_socket: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}/php-fpm.sock
@@ -234,7 +243,7 @@ actions:
         type: multiselect
         install_only: true
         options: [sockets, soap, xsl, calendar, gettext, pcntl, gmp, shmop, sysvmsg, sysvsem, sysvshm, ldap, pgsql, redis, imagick, memcached, apcu, igbinary, msgpack, zstd, yaml, mongodb, amqp, swoole, xdebug, xlswriter]
-        default: "sockets,soap,xsl,calendar,gettext,redis,imagick"
+        default: "sockets,soap,xsl,calendar,gettext,pcntl,shmop,sysvsem,redis,imagick"
   - id: extension-install
     label: {"zh-CN":"安装扩展","en":"Install extension"}
     fields:

@@ -1,3 +1,0 @@
-version: "1.31.11"
-image: "nginx:1.31.11"
-files: ["docker-compose.yml"]

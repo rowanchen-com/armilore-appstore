@@ -32,7 +32,16 @@ function packageName(string $value): bool {
 $catalog = catalog('available-extensions.json');
 $mode = getenv('OPERATION');
 $request = getenv('REQUEST');
-$loaded = array_flip(explode("\n", strtolower(getenv('MODULES'))));
+$loaded = [];
+foreach (explode("\n", getenv('MODULES')) as $line) {
+    $module = trim($line);
+    if ($module === '[PHP Modules]') {
+        // Discard any startup warnings printed before the module list.
+        $loaded = [];
+    } elseif ($module !== '' && $module !== '[Zend Modules]') {
+        $loaded[strtolower($module)] ??= $module;
+    }
+}
 $enabled = '/usr/local/etc/php/extensions-enabled';
 $rows = $aliases = $packages = [];
 function addExtension(string $name, string $module, string $category, string $kind, ?string $pie, bool $supported): void {
@@ -70,7 +79,31 @@ if (is_file('/usr/local/etc/php/pie-extensions.json')) {
     }
 }
 if ($mode === 'list') {
-    echo json_encode(['core' => $catalog['core'], 'extensions' => array_values($rows)], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), "\n";
+    ksort($loaded, SORT_STRING);
+    $builtin = array_diff_key($loaded, $rows);
+    foreach ($rows as $name => $row) {
+        // A catalog ID may differ from the module reported by PHP (Zend OPcache).
+        unset($builtin[strtolower($row['module'])]);
+        $rows[$name]['origin'] = match ($row['kind']) {
+            'core' => 'core',
+            'prebuilt' => $row['pie'] === null ? 'official' : 'third_party',
+            'pie' => 'pie',
+        };
+    }
+    // Keep built-ins out of the action resolver and locked for older panels.
+    foreach ($builtin as $name => $module) {
+        $rows[$name] = [
+            'name' => $name, 'module' => $module, 'category' => 'builtin',
+            'kind' => 'core', 'origin' => 'builtin', 'pie' => null,
+            'installed' => true, 'removable' => false, 'supported' => true,
+        ];
+    }
+    echo json_encode([
+        'core' => $catalog['core'],
+        'loaded' => array_values($loaded),
+        'builtin' => array_values($builtin),
+        'extensions' => array_values($rows),
+    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), "\n";
     exit;
 }
 if ($mode === 'verify') {

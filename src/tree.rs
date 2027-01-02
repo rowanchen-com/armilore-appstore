@@ -53,7 +53,7 @@ pub fn yaml<T: DeserializeOwned>(path: &Path) -> Result<T> {
 }
 
 fn allowed(path: &str) -> bool {
-    if matches!(path, ".revision" | "shared/compose.yml") {
+    if path == ".revision" {
         return true;
     }
     let Some((app, rel)) = path.split_once('/') else {

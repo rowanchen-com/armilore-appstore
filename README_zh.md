@@ -6,7 +6,7 @@
 
 | 类型 | 应用 | 镜像来源 |
 | --- | --- | --- |
-| Web | OpenResty、Nginx | `ghcr.io/armilore/openresty`、`nginx` |
+| Web | OpenResty | `ghcr.io/armilore/openresty` |
 | FastCGI | PHP 8.4、8.5、8.6 | `ghcr.io/armilore/php:<version>-fpm` |
 | SQL | MySQL 8.4、MariaDB、PostgreSQL | `mysql`、`mariadb`、`postgres` |
 | 缓存与文档数据库 | Redis、Memcached、MongoDB | `redis`、`memcached`、`mongo` |
@@ -16,13 +16,13 @@
 
 在 Linux amd64 或 arm64 主机上安装 Docker Engine 和 Compose 插件。先公开发布两类[定制镜像](https://github.com/armilore/containers)，再部署相应商店。每个 `apps/<id>/versions/<version>/data.yml` 记录同目录 Compose 模板的精确镜像版本。
 
-项目位于 `${ARMILORE_ROOT}/docker/apps/<instance>`。请保护包含凭据的 `.env` 和备份。Web 引擎与 PHP 使用主机网络，容器和宿主机使用相同的绝对路径。每个监听端口只配置一个 Web 引擎。网站位于 `sites/`，证书位于 `panel/cert/sites/`，共享运行数据位于 `docker/sites-runtime/`。PHP 监听 `docker/run/php/<instance>/php-fpm.sock`。
+项目位于 `${ARMILORE_ROOT}/docker/apps/<instance>`。请保护包含凭据的 `.env` 和备份。OpenResty 与 PHP 使用主机网络，容器和宿主机使用相同的绝对路径。每个监听端口只分配给一个实例。网站位于 `sites/`，证书位于 `panel/cert/sites/`，共享运行数据位于 `docker/sites-runtime/`。PHP 监听 `docker/run/php/<instance>/php-fpm.sock`。
 
 更换已有数据库前，请用原服务的工具导出数据，导入到单独的新实例并验证后再切换客户端。刷新商店不会自动转换已有服务或迁移数据库文件。
 
 ## 实例能力
 
-Web 引擎提供本地连接指标和默认 HTTPS 防护，OpenResty 还会从镜像读取动态模块清单。PHP 按版本提供扩展预设，启用状态随实例持久化。自定义 PIE 包会在 Docker 主机上执行派生镜像的构建步骤，请先核对包来源。部署前先发布匹配的镜像，并使用已支持这些能力的面板。
+商店统一由 OpenResty 提供 Web 引擎，支持查看本地连接指标、配置默认 HTTPS 防护，并从镜像读取动态模块清单。PHP 按版本提供扩展预设，启用状态随实例持久化。自定义 PIE 包会在 Docker 主机上执行派生镜像的构建步骤，请先核对包来源。部署前先发布匹配的镜像，并使用已支持这些能力的面板。
 
 ## 校验与打包
 
