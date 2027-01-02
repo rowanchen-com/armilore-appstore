@@ -22,18 +22,42 @@ workbench:
   log_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs/error.log
   tune_fields:
     - { key: worker_processes, format: terminated, section: main }
+    - { key: worker_rlimit_nofile, format: terminated, section: main }
+    - { key: worker_shutdown_timeout, format: terminated, section: main }
     - { key: worker_connections, format: terminated, section: events }
     - { key: keepalive_timeout, format: terminated, section: http }
+    - { key: keepalive_requests, format: terminated, section: http }
+    - { key: keepalive_time, format: terminated, section: http }
+    - { key: client_body_timeout, format: terminated, section: http }
+    - { key: client_header_timeout, format: terminated, section: http }
+    - { key: large_client_header_buffers, format: terminated, section: http }
+    - { key: client_body_in_file_only, format: terminated, section: http }
+    - { key: client_body_in_single_buffer, format: terminated, section: http }
     - { key: client_max_body_size, format: terminated, section: http }
     - { key: client_body_buffer_size, format: terminated, section: http }
     - { key: client_header_buffer_size, format: terminated, section: http }
     - { key: server_names_hash_bucket_size, format: terminated, section: http }
     - { key: server_tokens, format: terminated, section: http }
     - { key: proxy_connect_timeout, format: terminated, section: http }
+    - { key: proxy_buffering, format: terminated, section: http }
+    - { key: proxy_request_buffering, format: terminated, section: http }
+    - { key: proxy_buffer_size, format: terminated, section: http }
+    - { key: proxy_buffers, format: terminated, section: http }
+    - { key: proxy_busy_buffers_size, format: terminated, section: http }
+    - { key: proxy_temp_file_write_size, format: terminated, section: http }
+    - { key: proxy_max_temp_file_size, format: terminated, section: http }
+    - { key: proxy_http_version, format: terminated, section: http }
+    - { key: proxy_next_upstream, format: terminated, section: http }
+    - { key: proxy_next_upstream_timeout, format: terminated, section: http }
+    - { key: proxy_next_upstream_tries, format: terminated, section: http }
     - { key: proxy_read_timeout, format: terminated, section: http }
     - { key: proxy_send_timeout, format: terminated, section: http }
     - { key: gzip, format: terminated, section: http }
     - { key: gzip_min_length, format: terminated, section: http }
+    - { key: gzip_buffers, format: terminated, section: http }
+    - { key: gzip_http_version, format: terminated, section: http }
+    - { key: gzip_disable, format: terminated, section: http }
+    - { key: gzip_static, format: terminated, section: http }
     - { key: gzip_comp_level, format: terminated, section: http }
     - { key: gzip_types, format: terminated, section: http }
     - { key: gzip_vary, format: terminated, section: http }
@@ -41,6 +65,7 @@ workbench:
     - { key: brotli, format: terminated, section: http }
     - { key: brotli_min_length, format: terminated, section: http }
     - { key: brotli_comp_level, format: terminated, section: http }
+    - { key: brotli_window, format: terminated, section: http }
     - { key: brotli_static, format: terminated, section: http }
     - { key: brotli_types, format: terminated, section: http }
 mounts:
@@ -74,10 +99,38 @@ actions:
     fields:
       - &tag
         key: tag
-        label: {"zh-CN":"镜像版本","en":"Image version"}
+        label: {"zh-CN":"镜像版本","en":"Image version","zh-TW":"映像檔版本","ja":"イメージのバージョン","ko":"이미지 버전","de":"Image-Version","fr":"Version de l’image","ru":"Версия образа","vi":"Phiên bản ảnh"}
         type: select
         choices: catalog/versions
         required: true
+      - key: http_port
+        label: {"zh-CN":"HTTP 端口","en":"HTTP port","zh-TW":"HTTP 連接埠","ja":"HTTP ポート","ko":"HTTP 포트","de":"HTTP-Port","fr":"Port HTTP","ru":"Порт HTTP","vi":"Cổng HTTP"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,4}"
+        default: "80"
+      - key: https_port
+        label: {"zh-CN":"HTTPS 端口","en":"HTTPS port","zh-TW":"HTTPS 連接埠","ja":"HTTPS ポート","ko":"HTTPS 포트","de":"HTTPS-Port","fr":"Port HTTPS","ru":"Порт HTTPS","vi":"Cổng HTTPS"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,4}"
+        default: "443"
+      - key: bind
+        label: {"zh-CN":"监听地址","en":"Bind Address","zh-TW":"繫結位址","ja":"バインドアドレス","ko":"바인딩 주소","de":"Bindungsadresse","fr":"Adresse d’écoute","ru":"Адрес привязки","vi":"Địa chỉ lắng nghe"}
+        type: select
+        options: ["127.0.0.1", "0.0.0.0"]
+        default: "0.0.0.0"
+        required: true
+        display:
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问）","en":"127.0.0.1 (Loopback only)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
+      - key: site_dir
+        label: {"zh-CN":"网站目录","en":"Website directory","zh-TW":"網站目錄","ja":"サイトディレクトリ","ko":"웹사이트 디렉터리","de":"Website-Verzeichnis","fr":"Dossier du site","ru":"Каталог сайта","vi":"Thư mục trang web"}
+        type: text
+        required: true
+        install_only: true
+        default: "${ARMILORE_ROOT}/sites"
+        hint: {"zh-CN":"默认为安装目录下的 sites。自定义目录必须为绝对路径，不能使用系统敏感目录或符号链接。","en":"Defaults to sites under the installation root. Use an absolute path without system directories or symlinks.","zh-TW":"預設為安裝目錄下的 sites。請使用絕對路徑，不可選擇系統目錄或符號連結。","ja":"既定はインストール先の sites です。システムディレクトリやシンボリックリンクを含まない絶対パスを指定してください。","ko":"기본값은 설치 경로의 sites입니다. 시스템 디렉터리나 심볼릭 링크가 없는 절대 경로를 입력하세요.","de":"Standard ist sites im Installationsordner. Absoluten Pfad ohne Systemverzeichnisse oder symbolische Links verwenden.","fr":"Par défaut, sites dans le répertoire d’installation. Utilisez un chemin absolu sans dossier système ni lien symbolique.","ru":"По умолчанию используется sites в каталоге установки. Укажите абсолютный путь без системных каталогов и символьных ссылок.","vi":"Mặc định là sites trong thư mục cài đặt. Dùng đường dẫn tuyệt đối, tránh thư mục hệ thống và liên kết tượng trưng."}
       - key: modules
         label: &module_label {"zh-CN":"动态模块","en":"Dynamic modules"}
         type: multiselect

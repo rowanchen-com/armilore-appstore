@@ -16,7 +16,7 @@
 
 在 Linux amd64 或 arm64 主机上安装 Docker Engine 和 Compose 插件。先公开发布两类[定制镜像](https://github.com/armilore/containers)，再部署相应商店。每个 `apps/<id>/versions/<version>/data.yml` 记录同目录 Compose 模板的精确镜像版本。
 
-项目位于 `${ARMILORE_ROOT}/docker/apps/<instance>`。请保护包含凭据的 `.env` 和备份。OpenResty 与 PHP 使用主机网络，容器和宿主机使用相同的绝对路径。每个监听端口只分配给一个实例。网站位于 `sites/`，证书位于 `panel/cert/sites/`，共享运行数据位于 `docker/sites-runtime/`。PHP 监听 `docker/run/php/<instance>/php-fpm.sock`。
+项目位于 `${ARMILORE_ROOT}/docker/apps/<instance>`。请保护包含凭据的 `.env` 和备份。OpenResty 使用主机网络，PHP 使用独立的 Compose 网络，并通过 Unix 套接字和可配置的 TCP 端口（默认 `127.0.0.1:9000`）提供 FastCGI 服务。两者以相同的绝对路径挂载网站目录。每个监听端口只分配给一个实例。网站默认位于 `sites/`，证书位于 `panel/cert/sites/`，共享运行数据位于 `docker/sites-runtime/`。PHP 监听 `docker/run/php/<instance>/php-fpm.sock`。
 
 更换已有数据库前，请用原服务的工具导出数据，导入到单独的新实例并验证后再切换客户端。刷新商店不会自动转换已有服务或迁移数据库文件。
 

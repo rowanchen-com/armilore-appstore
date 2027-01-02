@@ -2,12 +2,20 @@
 set -euo pipefail
 
 compose_port() {
-    local port="${ARG_PORT:-$1}"
+    local port="${2:-${ARG_PORT:-$1}}"
     [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || {
         echo 'Invalid host port' >&2
         return 2
     }
     printf '%s' "$port"
+}
+
+# Read an individual generated setting, never evaluate a deployment's .env.
+compose_setting() {
+    local file="$1" key="$2" value=''
+    [[ ! -L $file && ( ! -e $file || -f $file ) && $key =~ ^[A-Z_]+$ ]] || return 2
+    if [[ -f $file ]]; then value="$(sed -n "s/^$key=//p" "$file")" || return 1; fi
+    printf '%s' "${value:-$3}"
 }
 
 compose_password() {
@@ -49,10 +57,45 @@ compose_container_id() {
     printf '%s' "$id"
 }
 
+_compose_ipv4() {
+    local octets part
+    [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    IFS=. read -ra octets <<< "$1"
+    for part in "${octets[@]}"; do
+        [[ $part != 0?* ]] && (( part <= 255 )) || return 1
+    done
+}
+
+# Parse literal addresses only. A hostname must never trigger DNS resolution
+# in a generated listener. An embedded IPv4 suffix occupies two IPv6 groups.
+_compose_ip() {
+    local ip="$1" groups group compressed=0
+    if [[ $ip != *:* ]]; then _compose_ipv4 "$ip"; return; fi
+    [[ $ip =~ ^[0-9a-fA-F:.]{2,45}$ && $ip != *:::* &&
+       ( $ip != :* || $ip == ::* ) && ( $ip != *: || $ip == *:: ) ]] || return 1
+    if [[ $ip == *.* ]]; then
+        _compose_ipv4 "${ip##*:}" || return 1
+        ip="${ip%:*}:0:0"
+    fi
+    if [[ $ip == *::* ]]; then
+        [[ ${ip#*::} != *::* ]] || return 1
+        compressed=1
+        ip="${ip/::/:}"
+        ip="${ip#:}"
+        ip="${ip%:}"
+    fi
+    if [[ -z $ip ]]; then return 0; fi
+    IFS=: read -ra groups <<< "$ip"
+    for group in "${groups[@]}"; do
+        [[ $group =~ ^[a-fA-F0-9]{1,4}$ ]] || return 1
+    done
+    (( compressed ? ${#groups[@]} < 8 : ${#groups[@]} == 8 ))
+}
+
 # Compose short port syntax requires brackets around IPv6 host addresses.
 compose_bind_host() {
-    local address="${ARG_BIND:-127.0.0.1}"
-    [[ $address =~ ^[0-9a-fA-F:.]+$ ]] || { echo "Invalid bind address" >&2; return 2; }
+    local address="${1:-${ARG_BIND:-127.0.0.1}}"
+    _compose_ip "$address" || { echo "Invalid bind address" >&2; return 2; }
     if [[ $address == *:* ]]; then printf '[%s]' "$address"; else printf '%s' "$address"; fi
 }
 
@@ -63,8 +106,22 @@ _write_compose_override() {
     local restart="${ARMILORE_RESTART_POLICY:-}"
     local cpu="${ARMILORE_CPU_LIMIT:-}"
     local mem="${ARMILORE_MEMORY_LIMIT:-}"
+    local shares="${ARMILORE_CPU_SHARES:-0}" weight="${ARMILORE_BLKIO_WEIGHT:-0}"
+    [[ -z $restart || $restart =~ ^(always|unless-stopped|on-failure|no)$ ]] || return 2
+    [[ -z $cpu || $cpu =~ ^(0|[1-9][0-9]*)(\.[0-9]{1,2})?$ ]] || return 2
+    [[ -z $mem || $mem =~ ^(0|[1-9][0-9]*)(\.[0-9]{1,2})?[MG]$ ]] || return 2
+    [[ $shares =~ ^(0|[1-9][0-9]{0,5})$ && $weight =~ ^(0|[1-9][0-9]{0,3})$ ]] || return 2
+    (( (shares == 0 || (shares >= 2 && shares <= 262144)) &&
+       (weight == 0 || (weight >= 10 && weight <= 1000)) )) || return 2
 
-    if [[ -z $cname && -z $restart && -z $cpu && -z $mem ]]; then
+    local mappings="${ARMILORE_MAPPINGS_FILE:-}" line
+    if [[ -n $mappings ]]; then
+        [[ ${mappings%/*/*} == "${ARMILORE_ROOT:?}/panel/tmp" &&
+            ${mappings##*/} == mappings.yml && ${mappings%/*} =~ /\.armilore-stage-[0-9a-f-]{36}$ &&
+            ! -L ${mappings%/*} && ! -L $mappings && -f $mappings && -s $mappings &&
+            $(stat -c '%s' -- "$mappings") -le 524288 ]] || return 2
+    fi
+    if [[ -z $mappings && -z $cname && -z $restart && -z $cpu && -z $mem && $shares == 0 && $weight == 0 ]]; then
         rm -f "$override_file"
         return 0
     fi
@@ -77,6 +134,16 @@ _write_compose_override() {
         [[ -n $restart ]] && printf '    restart: "%s"\n' "$restart"
         [[ -n $cpu ]] && printf '    cpus: %s\n' "$cpu"
         if [[ -n $mem ]]; then printf '    mem_limit: %s\n' "$mem"; fi
+        if (( shares )); then printf '    cpu_shares: %s\n' "$shares"; fi
+        if (( weight )); then printf '    blkio_config:\n      weight: %s\n' "$weight"; fi
+        # The panel serializes one JSON value per service property. Never
+        # evaluate these lines or load container variables in the host shell.
+        if [[ -n $mappings ]]; then
+            while IFS= read -r line; do
+                [[ $line =~ ^"    "(ports|volumes|environment|extra_hosts)": " ]] || return 2
+                printf '%s\n' "$line" || return 1
+            done < "$mappings" || return 1
+        fi
     } > "$override_file"
     chmod 600 "$override_file"
 }
@@ -166,6 +233,9 @@ container_compose_app() {
 
 _compose_action() (
     local action="$1" id="$2" mounts_csv="$3" service_name="${4:-$2}"
+    if [[ $action == install || $action == reconfigure ]]; then
+        [[ ${ARG_TAG:-} =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo 'Invalid image tag' >&2; exit 2; }
+    fi
     # A reviewed release rebuild stages the new recipe, but must still
     # validate the original deployment and force a new container.
     local release_rebuild=0
@@ -273,13 +343,16 @@ _compose_action() (
             local candidate=(docker compose -p "$project" --project-directory "$dir" -f "$file")
             local old_tag='' original_id='' owner='' previous_id='' wanted='' old_state=''
             cleanup() {
-                local code=$?
+                local code=$? config_restored=1
                 trap - EXIT
                 trap '' TERM INT
                 set +e
                 # Restore application configuration before restarting the old image.
                 if declare -F finish_deploy >/dev/null; then
-                    finish_deploy "$code" || echo '[warning] application configuration cleanup failed' >&2
+                    if ! finish_deploy "$code"; then
+                        config_restored=0
+                        echo '[warning] application configuration cleanup failed' >&2
+                    fi
                 fi
                 if (( code != 0 && changing )); then
                     echo '[rollback] started'
@@ -297,7 +370,9 @@ _compose_action() (
                             echo "[rollback] teardown failed; project files retained at $dir" >&2
                         fi
                     else
-                        local restored=1
+                        # Do not restart a previous host-network deployment if
+                        # its private configuration could not be restored.
+                        local restored="$config_restored"
                         export ARMILORE_CONTAINER_NAME="$current_name"
                         cp -p "$snapshot/docker-compose.yml" "$file" || restored=0
                         cp -p "$snapshot/.env" "$dir/.env" || restored=0
@@ -475,6 +550,12 @@ _compose_action() (
                 exit 1
             fi
             local keep_id=''
+            if [[ $action == reconfigure && ${ARMILORE_PULL_IMAGE:-0} == 1 ]]; then
+                # Warm the requested base image before pinning the current
+                # deployment below. A settings change is not a release update.
+                "${candidate[@]}" --env-file "$next" config -q
+                "${candidate[@]}" --env-file "$next" pull
+            fi
             if [[ $action == rollback ]]; then
                 [[ $wanted == "${ARMILORE_ROLLBACK_TAG:?}" ]] || { echo "Previous tag changed" >&2; exit 1; }
                 if ! docker image inspect "$previous_id" >/dev/null 2>&1; then
@@ -503,7 +584,8 @@ _compose_action() (
                 local source_image
                 source_image="$("${candidate[@]}" --env-file "$next" config --images)"
                 [[ -n $source_image && $source_image != *$'\n'* ]] || { echo 'Expected one managed image' >&2; exit 1; }
-                if [[ $action == reconfigure && -n $custom_compose && $source_image != "$old_image" && $old_image != armilore-restore/* ]]; then
+                if [[ $action == reconfigure && -n $custom_compose && $source_image != "$old_image" &&
+                      $old_image != armilore-restore/* ]] && ! grep -Fxq "    image: $old_image" "$override" 2>/dev/null; then
                     # Changing the repository in the editor is an explicit image change.
                     keep_id=''
                 elif [[ $(docker image inspect --format '{{.Id}}' "$source_image" 2>/dev/null || true) != "$keep_id" ]]; then

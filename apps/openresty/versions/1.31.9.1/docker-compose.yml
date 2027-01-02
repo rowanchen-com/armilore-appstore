@@ -8,7 +8,7 @@ services:
     volumes:
       - "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf"
       - "${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs:${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs"
-      - "${ARMILORE_ROOT}/sites:${ARMILORE_ROOT}/sites"
+      - "${OPENRESTY_SITE_DIR:-${ARMILORE_ROOT}/sites}:${OPENRESTY_SITE_DIR:-${ARMILORE_ROOT}/sites}"
       - "${ARMILORE_ROOT}/panel/cert/sites:${ARMILORE_ROOT}/panel/cert/sites:ro"
       - "${ARMILORE_ROOT}/docker/sites-runtime/acme:${ARMILORE_ROOT}/docker/sites-runtime/acme:ro"
       - "${ARMILORE_ROOT}/docker/sites-runtime/auth:${ARMILORE_ROOT}/docker/sites-runtime/auth:ro"

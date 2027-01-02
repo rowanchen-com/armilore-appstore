@@ -16,7 +16,7 @@ Every entry is a Docker Compose project. Each installation has its own instance 
 
 Install Docker Engine and the Compose plugin on Linux amd64 or arm64. Publish both [custom images](https://github.com/armilore/containers) publicly before deploying the matching catalog. Each `apps/<id>/versions/<version>/data.yml` records the exact image used by its adjacent Compose template.
 
-The project directory is `${ARMILORE_ROOT}/docker/apps/<instance>`. Treat its `.env` and backups as secrets. OpenResty and PHP use host networking and identical absolute paths on both sides of each bind mount. Assign each listening port to one instance only. Sites live in `sites/`, certificates in `panel/cert/sites/`, and shared state in `docker/sites-runtime/`. PHP listens on `docker/run/php/<instance>/php-fpm.sock`.
+The project directory is `${ARMILORE_ROOT}/docker/apps/<instance>`. Treat its `.env` and backups as secrets. OpenResty uses host networking. PHP uses a private Compose network with FastCGI on a Unix socket and a configurable TCP port (default `127.0.0.1:9000`). They mount the same website directory at the same absolute path. Assign each listening port to one instance only. Sites default to `sites/`, certificates in `panel/cert/sites/`, and shared state in `docker/sites-runtime/`. PHP listens on `docker/run/php/<instance>/php-fpm.sock`.
 
 Before replacing an existing database, export the data with its original tools. Import into a separate supported instance and verify the data before switching clients. A catalog refresh does not convert existing services or migrate database files.
 

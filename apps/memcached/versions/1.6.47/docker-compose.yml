@@ -4,7 +4,7 @@ services:
     container_name: ${ARMILORE_CONTAINER_NAME}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${MEMCACHED_PORT:-11211}:11211"
+      - "${MEMCACHED_BIND_HOST:-127.0.0.1}:${MEMCACHED_PORT:-11211}:11211"
     volumes:
       - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/memcached:ro
     command: ["/bin/bash", "/etc/memcached/launch.sh"]

@@ -179,14 +179,20 @@ workbench:
   fastcgi_socket: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}/php-fpm.sock
   config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php.ini
   secondary_config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php-fpm.d/www.conf
+  global_config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/php-fpm.conf
   secondary_label: php-fpm.d/www.conf
   log_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs/php-fpm.log
+  slow_log_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs/slow.log
   tune_fields:
     - { key: short_open_tag, directive: short_open_tag, format: ini }
     - { key: date_timezone, directive: date.timezone, format: ini }
     - { key: display_errors, directive: display_errors, format: ini }
     - { key: error_reporting, directive: error_reporting, format: ini }
+    - { key: cgi_fix_pathinfo, directive: cgi.fix_pathinfo, format: ini }
+    - { key: expose_php, directive: expose_php, format: ini }
+    - { key: default_socket_timeout, directive: default_socket_timeout, format: ini }
     - { key: disable_functions, directive: disable_functions, format: ini }
+    - { key: file_uploads, directive: file_uploads, format: ini }
     - { key: upload_max_filesize, directive: upload_max_filesize, format: ini }
     - { key: post_max_size, directive: post_max_size, format: ini }
     - { key: max_file_uploads, directive: max_file_uploads, format: ini }
@@ -207,9 +213,21 @@ workbench:
     - { key: pm_max_children, directive: pm.max_children, format: section_ini, section: www, target: secondary }
     - { key: pm_max_requests, directive: pm.max_requests, format: section_ini, section: www, target: secondary }
     - { key: request_slowlog_timeout, format: section_ini, section: www, target: secondary }
+    - { key: request_terminate_timeout, directive: request_terminate_timeout, format: section_ini, section: www, target: secondary }
+    - { key: pm_process_idle_timeout, directive: pm.process_idle_timeout, format: section_ini, section: www, target: secondary }
     - { key: pm_start_servers, directive: pm.start_servers, format: section_ini, section: www, target: secondary }
     - { key: pm_min_spare_servers, directive: pm.min_spare_servers, format: section_ini, section: www, target: secondary }
     - { key: pm_max_spare_servers, directive: pm.max_spare_servers, format: section_ini, section: www, target: secondary }
+    - { key: tcp_max_children, directive: pm.max_children, format: section_ini, section: tcp, target: secondary }
+    - { key: tcp_idle_timeout, directive: pm.process_idle_timeout, format: section_ini, section: tcp, target: secondary }
+    - { key: tcp_max_requests, directive: pm.max_requests, format: section_ini, section: tcp, target: secondary }
+  tune_overrides:
+    - path: php-fpm.d/tcp.conf
+      section: tcp
+      fields:
+        tcp_max_children: pm.max_children
+        tcp_idle_timeout: pm.process_idle_timeout
+        tcp_max_requests: pm.max_requests
 mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
     container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
@@ -234,26 +252,66 @@ actions:
     label: {"zh-CN":"安装","en":"Install"}
     fields:
       - key: tag
-        label: {"zh-CN":"镜像版本","en":"Image version"}
+        label: {"zh-CN":"镜像版本","en":"Image version","zh-TW":"映像檔版本","ja":"イメージのバージョン","ko":"이미지 버전","de":"Image-Version","fr":"Version de l’image","ru":"Версия образа","vi":"Phiên bản ảnh"}
         type: select
         choices: catalog/versions
         required: true
+      - key: fpm_port
+        label: {"zh-CN":"PHP-FPM 端口","en":"PHP-FPM port","zh-TW":"PHP-FPM 連接埠","ja":"PHP-FPM ポート","ko":"PHP-FPM 포트","de":"PHP-FPM-Port","fr":"Port PHP-FPM","ru":"Порт PHP-FPM","vi":"Cổng PHP-FPM"}
+        type: text
+        required: true
+        pattern: "[1-9][0-9]{0,4}"
+        default: "9000"
+      - key: bind
+        label: {"zh-CN":"监听地址","en":"Bind Address","zh-TW":"繫結位址","ja":"バインドアドレス","ko":"바인딩 주소","de":"Bindungsadresse","fr":"Adresse d’écoute","ru":"Адрес привязки","vi":"Địa chỉ lắng nghe"}
+        type: select
+        options: ["127.0.0.1", "0.0.0.0"]
+        default: "127.0.0.1"
+        required: true
+        display:
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（允许外部连接）","en":"0.0.0.0 (All interfaces)"}
+      - key: package_mirror
+        label: {"zh-CN":"扩展源","en":"Extension mirror","zh-TW":"擴充套件來源","ja":"拡張機能のミラー","ko":"확장 미러","de":"Erweiterungsquelle","fr":"Miroir des extensions","ru":"Зеркало расширений","vi":"Nguồn tiện ích mở rộng"}
+        type: select
+        required: false
+        default: default
+        options: [default, ustc, tuna, aliyun, tencent, huawei]
+        display:
+          default: {"zh-CN":"官方默认源（Debian / GitHub / Packagist）","en":"Official (Debian / GitHub / Packagist)","zh-TW":"官方預設來源 (Debian / GitHub / Packagist)","ja":"公式 (Debian / GitHub / Packagist)","ko":"공식 (Debian / GitHub / Packagist)","de":"Offiziell (Debian / GitHub / Packagist)","fr":"Officiel (Debian / GitHub / Packagist)","ru":"Официальное зеркало (Debian / GitHub / Packagist)","vi":"Chính thức (Debian / GitHub / Packagist)"}
+          ustc: {"zh-CN":"中国科学技术大学 (mirrors.ustc.edu.cn)","en":"USTC (mirrors.ustc.edu.cn)","zh-TW":"USTC (mirrors.ustc.edu.cn)","ja":"USTC (mirrors.ustc.edu.cn)","ko":"USTC (mirrors.ustc.edu.cn)","de":"USTC (mirrors.ustc.edu.cn)","fr":"USTC (mirrors.ustc.edu.cn)","ru":"USTC (mirrors.ustc.edu.cn)","vi":"USTC (mirrors.ustc.edu.cn)"}
+          tuna: {"zh-CN":"清华大学 (mirrors.tuna.tsinghua.edu.cn)","en":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","zh-TW":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","ja":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","ko":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","de":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","fr":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","ru":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)","vi":"Tsinghua (mirrors.tuna.tsinghua.edu.cn)"}
+          aliyun: {"zh-CN":"阿里云 (mirrors.aliyun.com)","en":"Alibaba Cloud (mirrors.aliyun.com)","zh-TW":"Alibaba Cloud (mirrors.aliyun.com)","ja":"Alibaba Cloud (mirrors.aliyun.com)","ko":"Alibaba Cloud (mirrors.aliyun.com)","de":"Alibaba Cloud (mirrors.aliyun.com)","fr":"Alibaba Cloud (mirrors.aliyun.com)","ru":"Alibaba Cloud (mirrors.aliyun.com)","vi":"Alibaba Cloud (mirrors.aliyun.com)"}
+          tencent: {"zh-CN":"腾讯云 (mirrors.cloud.tencent.com)","en":"Tencent Cloud (mirrors.cloud.tencent.com)","zh-TW":"Tencent Cloud (mirrors.cloud.tencent.com)","ja":"Tencent Cloud (mirrors.cloud.tencent.com)","ko":"Tencent Cloud (mirrors.cloud.tencent.com)","de":"Tencent Cloud (mirrors.cloud.tencent.com)","fr":"Tencent Cloud (mirrors.cloud.tencent.com)","ru":"Tencent Cloud (mirrors.cloud.tencent.com)","vi":"Tencent Cloud (mirrors.cloud.tencent.com)"}
+          huawei: {"zh-CN":"华为云 (repo.huaweicloud.com)","en":"Huawei Cloud (repo.huaweicloud.com)","zh-TW":"Huawei Cloud (repo.huaweicloud.com)","ja":"Huawei Cloud (repo.huaweicloud.com)","ko":"Huawei Cloud (repo.huaweicloud.com)","de":"Huawei Cloud (repo.huaweicloud.com)","fr":"Huawei Cloud (repo.huaweicloud.com)","ru":"Huawei Cloud (repo.huaweicloud.com)","vi":"Huawei Cloud (repo.huaweicloud.com)"}
       - key: extensions
-        label: {"zh-CN":"可选扩展","en":"Optional extensions"}
+        label: {"zh-CN":"可选扩展","en":"Optional extensions","zh-TW":"選用擴充套件","ja":"追加の拡張機能","ko":"선택적 확장","de":"Optionale Erweiterungen","fr":"Extensions facultatives","ru":"Дополнительные расширения","vi":"Tiện ích mở rộng tùy chọn"}
         type: multiselect
         install_only: true
         options: [sockets, soap, xsl, calendar, gettext, pcntl, gmp, shmop, sysvmsg, sysvsem, sysvshm, ldap, pgsql, redis, imagick, memcached, apcu, igbinary, msgpack, zstd, yaml, mongodb, amqp, swoole, xdebug, xlswriter]
         default: "sockets,soap,xsl,calendar,gettext,pcntl,shmop,sysvsem,redis,imagick"
+      - key: remark
+        label: {"zh-CN":"备注","en":"Note","zh-TW":"備註","ja":"メモ","ko":"메모","de":"Notiz","fr":"Note","ru":"Примечание","vi":"Ghi chú"}
+        type: text
+        required: false
+        pattern: ".{0,255}"
+  - id: extensions-apply
+    label: {"zh-CN":"应用扩展模板","en":"Apply extension preset","zh-TW":"套用擴充套件範本","ja":"拡張機能のテンプレートを適用","ko":"확장 템플릿 적용","de":"Erweiterungsvorlage anwenden","fr":"Appliquer un modèle d’extensions","ru":"Применить шаблон расширений","vi":"Áp dụng mẫu tiện ích"}
+    fields:
+      - key: preset
+        label: {"zh-CN":"扩展模板","en":"Extension preset","zh-TW":"擴充套件範本","ja":"拡張テンプレート","ko":"확장 템플릿","de":"Erweiterungsvorlage","fr":"Modèle d’extensions","ru":"Шаблон расширений","vi":"Mẫu tiện ích"}
+        type: text
+        required: true
   - id: extension-install
-    label: {"zh-CN":"安装扩展","en":"Install extension"}
+    label: {"zh-CN":"安装扩展","en":"Install extension","zh-TW":"安裝擴充套件","ja":"拡張機能をインストール","ko":"확장 설치","de":"Erweiterung installieren","fr":"Installer l’extension","ru":"Установить расширение","vi":"Cài tiện ích"}
     fields:
       - &extension
         key: extension
-        label: {"zh-CN":"扩展名或 PIE 包名","en":"Extension name or PIE package"}
+        label: {"zh-CN":"扩展名或 PIE 包名","en":"Extension name or PIE package","zh-TW":"擴充套件名稱或 PIE 套件","ja":"拡張機能名または PIE パッケージ","ko":"확장 이름 또는 PIE 패키지","de":"Erweiterung oder PIE-Paket","fr":"Nom d’extension ou paquet PIE","ru":"Имя расширения или пакет PIE","vi":"Tên tiện ích hoặc gói PIE"}
         type: text
         required: true
   - id: extension-uninstall
-    label: {"zh-CN":"卸载扩展","en":"Uninstall extension"}
+    label: {"zh-CN":"卸载扩展","en":"Uninstall extension","zh-TW":"移除擴充套件","ja":"拡張機能を削除","ko":"확장 제거","de":"Erweiterung deinstallieren","fr":"Désinstaller l’extension","ru":"Удалить расширение","vi":"Gỡ tiện ích"}
     destructive: true
     fields:
       - *extension

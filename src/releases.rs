@@ -132,7 +132,7 @@ struct Service {
     command: Option<Value>,
     environment: Option<Value>,
     build: Option<Value>,
-    ports: Option<Value>,
+    ports: Option<Vec<String>>,
 }
 
 fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Result<()> {
@@ -187,6 +187,43 @@ fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Resul
                     ])),
             "expected host networking and foreground nginx with the instance configuration"
         );
+    } else if !manifest.has("runtime.fastcgi") {
+        let default = manifest
+            .actions
+            .iter()
+            .find(|a| a.id == "install")
+            .and_then(|a| a.fields.iter().find(|f| f.key == "port"))
+            .context("missing installation port")?
+            .default
+            .as_str();
+        let Some([mapping]) = service.ports.as_deref() else {
+            anyhow::bail!("expected a single published service port");
+        };
+        let prefix = mapping
+            .strip_prefix("${")
+            .and_then(|s| s.split_once("_BIND_HOST:"))
+            .map(|(name, _)| name)
+            .context("missing host binding variable")?;
+        ensure!(
+            service.network_mode.is_empty()
+                && !prefix.is_empty()
+                && prefix.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
+                && mapping
+                    == &format!(
+                        "${{{prefix}_BIND_HOST:-127.0.0.1}}:${{{prefix}_PORT:-{default}}}:{default}"
+                    ),
+            "expected loopback binding and matching install, published and container ports"
+        );
+        if manifest.has("database.mongo") {
+            ensure!(
+                service
+                    .environment
+                    .as_ref()
+                    .and_then(|env| env["MONGO_INITDB_ROOT_USERNAME"].as_str())
+                    == Some("${MONGO_INITDB_ROOT_USERNAME:-root}"),
+                "expected the configured MongoDB initialization username"
+            );
+        }
     }
     if manifest.has("runtime.fastcgi") {
         if manifest.has("runtime.extensions") {
@@ -202,7 +239,10 @@ fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Resul
             );
         }
         ensure!(
-            service.ports.is_none()
+            service.network_mode.is_empty()
+                && service.ports.as_deref().is_some_and(|ports| {
+                    ports == ["${PHP_BIND_HOST:-127.0.0.1}:${PHP_FPM_PORT:-9000}:9000"]
+                })
                 && service.command
                     == Some(json!([
                         "php-fpm",
@@ -215,7 +255,7 @@ fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Resul
                     .as_ref()
                     .and_then(|env| env["PHPRC"].as_str())
                     .is_some_and(|path| path == format!("{INSTANCE}/conf/php.ini")),
-            "expected foreground PHP-FPM with instance configuration and a private socket"
+            "expected PHP-FPM with a private socket and loopback TCP publication"
         );
     }
     Ok(())
@@ -249,7 +289,16 @@ fn validate_mounts(manifest: &Manifest, volumes: &[String]) -> Result<()> {
         php_ini.extend(["extensions-enabled", "conf.d"]);
     }
     for mount in &manifest.mounts {
-        let binding = format!("{}:{}", mount.host, mount.container);
+        let binding = if same_paths && mount.host == "${ARMILORE_ROOT}/sites" {
+            let sites = if manifest.has("web.nginx") {
+                "${OPENRESTY_SITE_DIR:-${ARMILORE_ROOT}/sites}"
+            } else {
+                "${ARMILORE_SITES_DIR:-${ARMILORE_ROOT}/sites}"
+            };
+            format!("{sites}:{sites}")
+        } else {
+            format!("{}:{}", mount.host, mount.container)
+        };
         if let Some(name) = mount.container.strip_prefix("/usr/local/etc/php/") {
             ensure!(
                 php_ini.remove(name) && mount.host == format!("{INSTANCE}/conf/{name}"),

@@ -99,6 +99,19 @@ pub(super) fn check(manifest: &Manifest) -> Result<()> {
             );
         }
     }
+    let apply = action("extensions-apply");
+    ensure!(
+        apply.is_some() == runtime,
+        "missing or unexpected extension preset action"
+    );
+    if let Some(apply) = apply {
+        ensure!(
+            !apply.destructive
+                && matches!(apply.fields.as_slice(), [f] if f.key == "preset"
+            && f.r#type == "text" && f.required && !f.install_only && f.default.is_empty()),
+            "invalid extension preset action"
+        );
+    }
     let catalog = manifest
         .workbench
         .as_ref()
@@ -201,9 +214,93 @@ mod tests {
     }
 
     #[test]
+    fn installation_ports_sources_and_notes_are_checked() {
+        for (id, key) in [
+            ("openresty", "http_port"),
+            ("openresty", "https_port"),
+            ("openresty", "site_dir"),
+            ("php", "fpm_port"),
+            ("php", "bind"),
+            ("php", "package_mirror"),
+            ("php", "remark"),
+            ("mongodb", "root_username"),
+            ("memcached", "bind"),
+        ] {
+            let mut manifest = package(id);
+            let install = manifest
+                .actions
+                .iter_mut()
+                .find(|action| action.id == "install")
+                .unwrap();
+            let field = install.fields.iter_mut().find(|f| f.key == key).unwrap();
+            match key {
+                "http_port" => field.default = "443".into(),
+                "https_port" => field.default = "65536".into(),
+                "fpm_port" => field.default = "0".into(),
+                "root_username" | "site_dir" => field.install_only = false,
+                "package_mirror" => field.options.as_mut().unwrap().push("unknown".into()),
+                "remark" => field.pattern.clear(),
+                "bind" => field.default = "0.0.0.0".into(),
+                _ => unreachable!(),
+            }
+            assert!(
+                super::super::check_manifest(&manifest, None).is_err(),
+                "{id}: {key}"
+            );
+        }
+    }
+
+    #[test]
+    fn service_port_defaults_match_every_release() {
+        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        for (id, default) in [
+            ("dbx", "4224"),
+            ("mariadb", "3306"),
+            ("memcached", "11211"),
+            ("mongodb", "27017"),
+            ("mysql", "3306"),
+            ("postgresql", "5432"),
+            ("redis", "6379"),
+        ] {
+            let mut manifest = package(id);
+            crate::releases::validate(&apps.join(id), &manifest).unwrap();
+            let port = manifest
+                .actions
+                .iter_mut()
+                .find(|a| a.id == "install")
+                .unwrap()
+                .fields
+                .iter_mut()
+                .find(|f| f.key == "port")
+                .unwrap();
+            assert_eq!(port.default, default);
+            port.default = "12345".into();
+            assert!(
+                crate::releases::validate(&apps.join(id), &manifest).is_err(),
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn runtime_tuning_keeps_tcp_and_socket_pools_separate() {
+        let mut runtime = package("php");
+        super::super::check_manifest(&runtime, None).unwrap();
+        let workbench = runtime.workbench.as_mut().unwrap();
+        let tcp = workbench
+            .tune_overrides
+            .iter_mut()
+            .find(|f| f.section == "tcp")
+            .unwrap();
+        tcp.fields
+            .insert("tcp_max_children".into(), "pm.max_requests".into());
+        assert!(super::super::check_manifest(&runtime, None).is_err());
+    }
+
+    #[test]
     fn tuning_fields_and_forms_are_checked_in_both_directions() {
         let tuning = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/shared/tuning");
-        for id in ["memcached", "mongodb", "redis", "openresty"] {
+        for id in ["memcached", "mongodb", "redis", "openresty", "php"] {
             let mut workbench = package(id).workbench.unwrap();
             let path = tuning.join(format!("{}.yml", workbench.tuning));
             super::super::validate_tuning(&path, &workbench).unwrap();

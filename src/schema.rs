@@ -124,8 +124,10 @@ pub struct Workbench {
     pub tuning: String,
     pub config_path: String,
     pub secondary_config_path: String,
+    pub global_config_path: String,
     pub secondary_label: String,
     pub log_path: String,
+    pub slow_log_path: String,
     pub tune_fields: Vec<TuneField>,
     pub tune_overrides: Vec<TuneOverride>,
 }

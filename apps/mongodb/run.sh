@@ -6,6 +6,11 @@ source ../shared/scripts/container.sh
 
 write_env() {
     local bind port password cache="${ARG_CACHE_SIZE_GB:-auto}"
+    local user="${ARG_ROOT_USERNAME:-root}"
+    if [[ $action == reconfigure ]]; then
+        user="$(compose_setting "$snapshot/.env" MONGO_INITDB_ROOT_USERNAME root)"
+    fi
+    [[ $user =~ ^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$ ]] || return 2
     local connections="${ARG_MAX_CONNECTIONS:-}" mode="${ARG_PROFILING_MODE:-off}"
     local threshold="${ARG_SLOW_OP_THRESHOLD_MS:-100}" verbosity="${ARG_VERBOSITY:-0}"
     bind="$(compose_bind_host)"
@@ -30,6 +35,7 @@ write_env() {
 APP_IMAGE_TAG=${ARG_TAG:?Missing image tag}
 MONGO_BIND_HOST=$bind
 MONGO_PORT=$port
+MONGO_INITDB_ROOT_USERNAME=$user
 MONGO_INITDB_ROOT_PASSWORD=$password
 EOF
 }

@@ -5,7 +5,8 @@ source ../shared/scripts/common.sh
 source ../shared/scripts/container.sh
 
 write_env() {
-    local port memory="${ARG_MEMORY:-256}" threads="${ARG_THREADS:-4}"
+    local bind port memory="${ARG_MEMORY:-256}" threads="${ARG_THREADS:-4}"
+    bind="$(compose_bind_host)"
     local connections="${ARG_MAX_CONNECTIONS:-1024}" item="${ARG_MAX_ITEM_SIZE:-1m}"
     port="$(compose_port 11211)"
     [[ $memory =~ ^[1-9][0-9]{0,5}$ && $threads =~ ^(1|2|4|8|16)$ ]] || return 2
@@ -16,6 +17,7 @@ write_env() {
     cat > "$1" <<EOF
 APP_IMAGE_TAG=${ARG_TAG:?Missing image tag}
 MEMCACHED_PORT=$port
+MEMCACHED_BIND_HOST=$bind
 MEMCACHED_MEMORY=$memory
 MEMCACHED_THREADS=$threads
 MEMCACHED_MAX_CONNECTIONS=$connections

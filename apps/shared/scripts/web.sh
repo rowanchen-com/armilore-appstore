@@ -6,7 +6,24 @@ source ../shared/scripts/web-guard.sh
 write_env() {
     local tag="${ARG_TAG:?Missing image version}"
     [[ $tag =~ ^[0-9]+(\.[0-9]+){2,3}$ && -f versions/$tag/data.yml ]] || return 2
-    printf 'APP_IMAGE_TAG=%s\n' "$tag" > "$1"
+    local site="${ARG_SITE_DIR:-$ARMILORE_ROOT/sites}"
+    if [[ $site == '${ARMILORE_ROOT}/sites' ]]; then site="$ARMILORE_ROOT/sites"; fi
+    if [[ $action == reconfigure ]]; then
+        site="$(compose_setting "$snapshot/.env" OPENRESTY_SITE_DIR "$ARMILORE_ROOT/sites")"
+    fi
+    validate_sites_dir "$site" || { echo 'Invalid website directory' >&2; return 2; }
+    compose_port 80 "${ARG_HTTP_PORT:-80}" >/dev/null
+    compose_port 443 "${ARG_HTTPS_PORT:-443}" >/dev/null
+    compose_bind_host "${ARG_BIND:-0.0.0.0}" >/dev/null
+    ARMILORE_SITES_DIR="$site"
+    cat > "$1" <<EOF
+APP_IMAGE_TAG=$tag
+OPENRESTY_HTTP_PORT=${ARG_HTTP_PORT:-80}
+OPENRESTY_HTTPS_PORT=${ARG_HTTPS_PORT:-443}
+OPENRESTY_BIND_HOST=${ARG_BIND:-0.0.0.0}
+OPENRESTY_SITE_DIR=$site
+EOF
+    [[ ${ARG_HTTP_PORT:-80} != "${ARG_HTTPS_PORT:-443}" ]] || { echo 'HTTP and HTTPS require distinct ports' >&2; return 2; }
 }
 
 # Copy stock templates from the selected image without starting a second server.
@@ -33,7 +50,8 @@ web_templates() (
 prepare_install() {
     local conf="$dir/conf" runtime="$ARMILORE_DOCKER_DIR/sites-runtime" path
     [[ ! -L $conf ]] || return 1
-    for path in "$conf"/{sites-available,sites-enabled,custom.d} "$ARMILORE_SITES_DIR" \
+    prepare_sites_dir
+    for path in "$conf"/{sites-available,sites-enabled,custom.d} \
         "$ARMILORE_ROOT/panel/cert/sites" "$runtime" "$runtime"/{acme,auth,cache} \
         "$ARMILORE_DOCKER_DIR/run" "$ARMILORE_DOCKER_DIR/run/php"; do
         [[ ! -L $path ]] || return 1
@@ -41,7 +59,7 @@ prepare_install() {
     done
     # Workers only need to traverse these shared directories to open known files.
     chmod 0755 "$conf"
-    chmod go+x "$ARMILORE_SITES_DIR" "$runtime" "$runtime/acme" "$runtime/cache"
+    chmod go+x "$runtime" "$runtime/acme" "$runtime/cache"
     chmod 0700 "$ARMILORE_DOCKER_DIR/run"
     chmod 0711 "$ARMILORE_DOCKER_DIR/run/php"
 }
@@ -232,6 +250,7 @@ finish_deploy() {
         rm -rf -- "$web_stage"
     else
         echo "[rollback] web configuration recovery failed. Inspect $web_stage" >&2
+        return 1
     fi
 }
 
@@ -240,7 +259,7 @@ finish_deploy() {
 web_check_config() {
     if ! web_run nginx -t -c "$conf/nginx.conf"; then
         if (( anti || reject )); then
-            echo 'Check for an existing default HTTPS server on port 443 before enabling the guard.' >&2
+            echo "Check for an existing default HTTPS server on port $web_https before enabling the guard." >&2
         fi
         return 1
     fi
@@ -267,6 +286,11 @@ web_check_config() {
 prepare_deploy() {
     local brotli=keep name
     web_lock
+    if [[ -n $web_cid ]]; then
+        web_listeners "$dir/.env"
+    else
+        web_listeners "$next"
+    fi
     if [[ -n $web_cid ]]; then [[ $(compose_container_id) == "$web_cid" ]] || return 1; fi
     if [[ $action == upgrade && $old_state == running ]]; then
         previous_cid="$(compose_container_id)"
@@ -336,7 +360,7 @@ web_compose_app() {
        ! $ARMILORE_ROOT =~ (^|/)\.{1,2}(/|$) ]] || return 2
     local dir="$ARMILORE_DOCKER_APPS_DIR/$instance"
     local conf="$dir/conf" web_cid='' web_stage='' web_changed=() web_reloading=0 web_lock_fd generation
-    local anti reject redirect previous_cid='' previous_generation=''
+    local anti reject redirect previous_cid='' previous_generation='' web_http web_https web_host
     local -x ARMILORE_INSTANCE_NAME="$instance"
     case "$action" in
         test|reload|modules-list|modules-apply|status-metrics|https-guard-get|https-guard-set)

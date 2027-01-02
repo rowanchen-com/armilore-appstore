@@ -1,126 +1,165 @@
 groups:
   - id: general
-    label: {"zh-CN":"常规与上传","en":"General and uploads"}
+    label: {"zh-CN":"常规与上传","en":"General and uploads","zh-TW":"一般與上傳","ja":"一般とアップロード","ko":"일반 및 업로드","de":"Allgemein und Uploads","fr":"Général et envois","ru":"Общие настройки и загрузка","vi":"Chung và tải lên"}
     fields:
       - key: date_timezone
-        label: {"zh-CN":"时区 (date.timezone)","en":"Timezone (date.timezone)"}
+        label: {"zh-CN":"时区 (date.timezone)","en":"Timezone (date.timezone)","zh-TW":"時區 (date.timezone)","ja":"タイムゾーン (date.timezone)","ko":"시간대 (date.timezone)","de":"Zeitzone (date.timezone)","fr":"Fuseau horaire (date.timezone)","ru":"Часовой пояс (date.timezone)","vi":"Múi giờ (date.timezone)"}
         placeholder: "UTC"
       - key: short_open_tag
-        label: {"zh-CN":"短标签 (short_open_tag)","en":"Short tags (short_open_tag)"}
+        label: {"zh-CN":"短标签 (short_open_tag)","en":"Short tags (short_open_tag)","zh-TW":"短標籤 (short_open_tag)","ja":"短縮タグ (short_open_tag)","ko":"짧은 태그 (short_open_tag)","de":"Kurztags (short_open_tag)","fr":"Balises courtes (short_open_tag)","ru":"Короткие теги (short_open_tag)","vi":"Thẻ ngắn (short_open_tag)"}
         type: select
         options:
-          - {"value":"On","label":{"zh-CN":"开启","en":"On"}}
-          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off"}}
+          - {"value":"On","label":{"zh-CN":"开启","en":"On","zh-TW":"開啟","ja":"オン","ko":"켜기","de":"Ein","fr":"Activé","ru":"Вкл.","vi":"Bật"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off","zh-TW":"關閉","ja":"オフ","ko":"끄기","de":"Aus","fr":"Désactivé","ru":"Выкл.","vi":"Tắt"}}
       - key: display_errors
-        label: {"zh-CN":"显示错误 (display_errors)","en":"Display errors (display_errors)"}
+        label: {"zh-CN":"显示错误 (display_errors)","en":"Display errors (display_errors)","zh-TW":"顯示錯誤 (display_errors)","ja":"エラーを表示 (display_errors)","ko":"오류 표시 (display_errors)","de":"Fehler anzeigen (display_errors)","fr":"Afficher les erreurs (display_errors)","ru":"Показывать ошибки (display_errors)","vi":"Hiện lỗi (display_errors)"}
         type: select
         options:
-          - {"value":"On","label":{"zh-CN":"开启","en":"On"}}
-          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off"}}
+          - {"value":"On","label":{"zh-CN":"开启","en":"On","zh-TW":"開啟","ja":"オン","ko":"켜기","de":"Ein","fr":"Activé","ru":"Вкл.","vi":"Bật"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off","zh-TW":"關閉","ja":"オフ","ko":"끄기","de":"Aus","fr":"Désactivé","ru":"Выкл.","vi":"Tắt"}}
       - key: error_reporting
-        label: {"zh-CN":"错误报告级别 (error_reporting)","en":"Error reporting level (error_reporting)"}
+        label: {"zh-CN":"错误报告级别 (error_reporting)","en":"Error reporting level (error_reporting)","zh-TW":"錯誤報告層級 (error_reporting)","ja":"エラー報告レベル (error_reporting)","ko":"오류 보고 수준 (error_reporting)","de":"Fehlermeldestufe (error_reporting)","fr":"Niveau de signalement des erreurs (error_reporting)","ru":"Уровень отчётности об ошибках (error_reporting)","vi":"Mức báo lỗi (error_reporting)"}
+      - key: cgi_fix_pathinfo
+        label: {"zh-CN":"修正 PATH_INFO (cgi.fix_pathinfo)","en":"Resolve PATH_INFO (cgi.fix_pathinfo)","zh-TW":"修正 PATH_INFO (cgi.fix_pathinfo)","ja":"PATH_INFO を補正 (cgi.fix_pathinfo)","ko":"PATH_INFO 처리 (cgi.fix_pathinfo)","de":"PATH_INFO auflösen (cgi.fix_pathinfo)","fr":"Résoudre PATH_INFO (cgi.fix_pathinfo)","ru":"Обрабатывать PATH_INFO (cgi.fix_pathinfo)","vi":"Xử lý PATH_INFO (cgi.fix_pathinfo)"}
+        type: select
+        options:
+          - {"value":"1","label":{"zh-CN":"开启","en":"On","zh-TW":"開啟","ja":"オン","ko":"켜기","de":"Ein","fr":"Activé","ru":"Вкл.","vi":"Bật"}}
+          - {"value":"0","label":{"zh-CN":"关闭","en":"Off","zh-TW":"關閉","ja":"オフ","ko":"끄기","de":"Aus","fr":"Désactivé","ru":"Выкл.","vi":"Tắt"}}
+      - key: expose_php
+        label: {"zh-CN":"公开 PHP 版本 (expose_php)","en":"Expose PHP version (expose_php)","zh-TW":"公開 PHP 版本 (expose_php)","ja":"PHP バージョンを公開 (expose_php)","ko":"PHP 버전 공개 (expose_php)","de":"PHP-Version anzeigen (expose_php)","fr":"Publier la version PHP (expose_php)","ru":"Показывать версию PHP (expose_php)","vi":"Hiện phiên bản PHP (expose_php)"}
+        type: select
+        options:
+          - {"value":"On","label":{"zh-CN":"开启","en":"On","zh-TW":"開啟","ja":"オン","ko":"켜기","de":"Ein","fr":"Activé","ru":"Вкл.","vi":"Bật"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off","zh-TW":"關閉","ja":"オフ","ko":"끄기","de":"Aus","fr":"Désactivé","ru":"Выкл.","vi":"Tắt"}}
+      - key: default_socket_timeout
+        label: {"zh-CN":"套接字超时（秒）","en":"Default socket timeout (s)","zh-TW":"預設通訊端逾時（秒）","ja":"ソケットのタイムアウト（秒）","ko":"기본 소켓 제한 시간(초)","de":"Socket-Zeitlimit (s)","fr":"Délai du socket (s)","ru":"Тайм-аут сокета (с)","vi":"Thời gian chờ socket (giây)"}
+        placeholder: "60"
+      - key: file_uploads
+        label: {"zh-CN":"允许文件上传 (file_uploads)","en":"Allow uploads (file_uploads)","zh-TW":"允許上傳 (file_uploads)","ja":"アップロードを許可 (file_uploads)","ko":"업로드 허용 (file_uploads)","de":"Uploads zulassen (file_uploads)","fr":"Autoriser les envois (file_uploads)","ru":"Разрешить загрузку (file_uploads)","vi":"Cho phép tải lên (file_uploads)"}
+        type: select
+        options:
+          - {"value":"On","label":{"zh-CN":"开启","en":"On","zh-TW":"開啟","ja":"オン","ko":"켜기","de":"Ein","fr":"Activé","ru":"Вкл.","vi":"Bật"}}
+          - {"value":"Off","label":{"zh-CN":"关闭","en":"Off","zh-TW":"關閉","ja":"オフ","ko":"끄기","de":"Aus","fr":"Désactivé","ru":"Выкл.","vi":"Tắt"}}
       - key: upload_max_filesize
-        label: {"zh-CN":"最大上传文件 (upload_max_filesize)","en":"Upload file limit (upload_max_filesize)"}
+        label: {"zh-CN":"最大上传文件 (upload_max_filesize)","en":"Upload file limit (upload_max_filesize)","zh-TW":"上傳檔案上限 (upload_max_filesize)","ja":"アップロード上限 (upload_max_filesize)","ko":"파일 업로드 한도 (upload_max_filesize)","de":"Max. Dateigröße (upload_max_filesize)","fr":"Taille limite des fichiers (upload_max_filesize)","ru":"Лимит размера файла (upload_max_filesize)","vi":"Giới hạn tệp tải lên (upload_max_filesize)"}
         placeholder: "64M"
       - key: max_file_uploads
-        label: {"zh-CN":"单次最多上传文件数 (max_file_uploads)","en":"Files per upload (max_file_uploads)"}
+        label: {"zh-CN":"单次最多上传文件数 (max_file_uploads)","en":"Files per upload (max_file_uploads)","zh-TW":"單次上傳檔案數 (max_file_uploads)","ja":"一度に送信できるファイル数 (max_file_uploads)","ko":"업로드당 파일 수 (max_file_uploads)","de":"Dateien pro Upload (max_file_uploads)","fr":"Fichiers par envoi (max_file_uploads)","ru":"Файлов за загрузку (max_file_uploads)","vi":"Số tệp mỗi lần tải lên (max_file_uploads)"}
       - key: post_max_size
-        label: {"zh-CN":"最大 POST 数据 (post_max_size)","en":"POST size limit (post_max_size)"}
+        label: {"zh-CN":"最大 POST 数据 (post_max_size)","en":"POST size limit (post_max_size)","zh-TW":"POST 資料上限 (post_max_size)","ja":"POST サイズ上限 (post_max_size)","ko":"POST 크기 한도 (post_max_size)","de":"Max. POST-Größe (post_max_size)","fr":"Taille limite du POST (post_max_size)","ru":"Лимит размера POST (post_max_size)","vi":"Giới hạn kích thước POST (post_max_size)"}
         placeholder: "64M"
       - key: memory_limit
-        label: {"zh-CN":"脚本内存上限 (memory_limit)","en":"Script memory limit (memory_limit)"}
+        label: {"zh-CN":"脚本内存上限 (memory_limit)","en":"Script memory limit (memory_limit)","zh-TW":"指令碼記憶體上限 (memory_limit)","ja":"スクリプトのメモリ上限 (memory_limit)","ko":"스크립트 메모리 한도 (memory_limit)","de":"Skriptspeicherlimit (memory_limit)","fr":"Limite mémoire du script (memory_limit)","ru":"Лимит памяти скрипта (memory_limit)","vi":"Giới hạn bộ nhớ tập lệnh (memory_limit)"}
         placeholder: "256M"
       - key: max_execution_time
-        label: {"zh-CN":"最大执行时间 秒 (max_execution_time)","en":"Time limit (s) (max_execution_time)"}
+        label: {"zh-CN":"最大执行时间 秒 (max_execution_time)","en":"Time limit (s) (max_execution_time)","zh-TW":"執行時限（秒） (max_execution_time)","ja":"実行時間の上限（秒） (max_execution_time)","ko":"실행 제한 시간(초) (max_execution_time)","de":"Laufzeitlimit (s) (max_execution_time)","fr":"Durée limite (s) (max_execution_time)","ru":"Лимит времени (с) (max_execution_time)","vi":"Thời gian thực thi (giây) (max_execution_time)"}
         placeholder: "120"
       - key: max_input_time
-        label: {"zh-CN":"输入解析时限（秒） (max_input_time)","en":"Input parsing limit (s) (max_input_time)"}
+        label: {"zh-CN":"输入解析时限（秒） (max_input_time)","en":"Input parsing limit (s) (max_input_time)","zh-TW":"輸入解析時限（秒） (max_input_time)","ja":"入力解析の制限時間（秒） (max_input_time)","ko":"입력 분석 제한 시간(초) (max_input_time)","de":"Eingabezeitlimit (s) (max_input_time)","fr":"Délai d’analyse des entrées (s) (max_input_time)","ru":"Время разбора данных (с) (max_input_time)","vi":"Thời gian phân tích dữ liệu (giây) (max_input_time)"}
       - key: max_input_vars
-        label: {"zh-CN":"最大输入变量数 (max_input_vars)","en":"Input variable limit (max_input_vars)"}
+        label: {"zh-CN":"最大输入变量数 (max_input_vars)","en":"Input variable limit (max_input_vars)","zh-TW":"輸入變數上限 (max_input_vars)","ja":"入力変数の上限 (max_input_vars)","ko":"입력 변수 한도 (max_input_vars)","de":"Max. Eingabevariablen (max_input_vars)","fr":"Limite de variables d’entrée (max_input_vars)","ru":"Лимит входных переменных (max_input_vars)","vi":"Giới hạn biến đầu vào (max_input_vars)"}
         placeholder: "3000"
   - id: fpm
-    label: {"zh-CN":"FPM 进程池","en":"FPM pool"}
+    label: {"zh-CN":"FPM 进程池","en":"FPM pool","zh-TW":"FPM 行程池","ja":"FPM プール","ko":"FPM 풀","de":"FPM-Pool","fr":"Pool FPM","ru":"Пул FPM","vi":"Nhóm tiến trình FPM"}
     fields:
       - key: pm
-        label: {"zh-CN":"并发模式 (pm)","en":"Process manager (pm)"}
+        label: {"zh-CN":"并发模式 (pm)","en":"Process manager (pm)","zh-TW":"行程管理模式 (pm)","ja":"プロセス管理方式 (pm)","ko":"프로세스 관리자 (pm)","de":"Prozessverwaltung (pm)","fr":"Gestion des processus (pm)","ru":"Управление процессами (pm)","vi":"Quản lý tiến trình (pm)"}
         type: select
         options:
-          - {"value":"dynamic","label":{"zh-CN":"dynamic（动态均衡）","en":"dynamic (balanced)"}}
-          - {"value":"static","label":{"zh-CN":"static（固定高性能）","en":"static (fixed)"}}
-          - {"value":"ondemand","label":{"zh-CN":"ondemand（按需省内存）","en":"ondemand (low memory)"}}
+          - {"value":"dynamic","label":{"zh-CN":"dynamic（动态均衡）","en":"dynamic (balanced)","zh-TW":"dynamic（動態平衡）","ja":"dynamic（バランス）","ko":"dynamic(균형)","de":"dynamic (ausgewogen)","fr":"dynamic (équilibré)","ru":"dynamic (сбалансированный)","vi":"dynamic (cân bằng)"}}
+          - {"value":"static","label":{"zh-CN":"static（固定高性能）","en":"static (fixed)","zh-TW":"static（固定）","ja":"static（固定）","ko":"static(고정)","de":"static (fest)","fr":"static (fixe)","ru":"static (фиксированный)","vi":"static (cố định)"}}
+          - {"value":"ondemand","label":{"zh-CN":"ondemand（按需省内存）","en":"ondemand (low memory)","zh-TW":"ondemand（按需節省記憶體）","ja":"ondemand（省メモリ）","ko":"ondemand(메모리 절약)","de":"ondemand (speichersparend)","fr":"ondemand (mémoire réduite)","ru":"ondemand (экономия памяти)","vi":"ondemand (tiết kiệm bộ nhớ)"}}
       - key: pm_max_children
-        label: {"zh-CN":"最大子进程 (pm.max_children)","en":"Child limit (pm.max_children)"}
+        label: {"zh-CN":"最大子进程 (pm.max_children)","en":"Child limit (pm.max_children)","zh-TW":"子行程上限 (pm.max_children)","ja":"子プロセス上限 (pm.max_children)","ko":"자식 프로세스 한도 (pm.max_children)","de":"Max. Kindprozesse (pm.max_children)","fr":"Limite de processus enfants (pm.max_children)","ru":"Лимит дочерних процессов (pm.max_children)","vi":"Giới hạn tiến trình con (pm.max_children)"}
         placeholder: "32"
       - key: pm_max_requests
-        label: {"zh-CN":"单进程最大请求数 (pm.max_requests)","en":"Requests per child (pm.max_requests)"}
+        label: {"zh-CN":"单进程最大请求数 (pm.max_requests)","en":"Requests per child (pm.max_requests)","zh-TW":"每個子行程的請求數 (pm.max_requests)","ja":"子プロセスあたりのリクエスト数 (pm.max_requests)","ko":"자식 프로세스당 요청 수 (pm.max_requests)","de":"Anfragen pro Kindprozess (pm.max_requests)","fr":"Requêtes par processus enfant (pm.max_requests)","ru":"Запросов на дочерний процесс (pm.max_requests)","vi":"Yêu cầu trên mỗi tiến trình con (pm.max_requests)"}
         placeholder: "1000"
       - key: request_slowlog_timeout
-        label: {"zh-CN":"慢请求记录阈值 (request_slowlog_timeout)","en":"Slow request threshold (request_slowlog_timeout)"}
+        label: {"zh-CN":"慢请求记录阈值 (request_slowlog_timeout)","en":"Slow request threshold (request_slowlog_timeout)","zh-TW":"慢請求門檻 (request_slowlog_timeout)","ja":"低速リクエストのしきい値 (request_slowlog_timeout)","ko":"느린 요청 기준 (request_slowlog_timeout)","de":"Schwelle für langsame Anfragen (request_slowlog_timeout)","fr":"Seuil des requêtes lentes (request_slowlog_timeout)","ru":"Порог медленных запросов (request_slowlog_timeout)","vi":"Ngưỡng yêu cầu chậm (request_slowlog_timeout)"}
         placeholder: "10s"
+      - key: request_terminate_timeout
+        label: {"zh-CN":"请求终止超时 (request_terminate_timeout)","en":"Terminate requests after (request_terminate_timeout)","zh-TW":"請求終止逾時 (request_terminate_timeout)","ja":"リクエスト終了までの時間 (request_terminate_timeout)","ko":"요청 강제 종료 시간 (request_terminate_timeout)","de":"Zeitlimit pro Anfrage (request_terminate_timeout)","fr":"Délai d’arrêt des requêtes (request_terminate_timeout)","ru":"Предел времени запроса (request_terminate_timeout)","vi":"Thời hạn xử lý yêu cầu (request_terminate_timeout)"}
+        placeholder: "0"
+      - key: pm_process_idle_timeout
+        label: {"zh-CN":"空闲进程超时 (pm.process_idle_timeout)","en":"Worker idle timeout (pm.process_idle_timeout)","zh-TW":"行程閒置逾時 (pm.process_idle_timeout)","ja":"ワーカーの待機時間 (pm.process_idle_timeout)","ko":"작업자 유휴 시간 제한 (pm.process_idle_timeout)","de":"Leerlaufzeitlimit pro Prozess (pm.process_idle_timeout)","fr":"Délai d’inactivité des processus (pm.process_idle_timeout)","ru":"Тайм-аут простоя процесса (pm.process_idle_timeout)","vi":"Thời gian chờ tiến trình rảnh (pm.process_idle_timeout)"}
+        placeholder: "30s"
       - key: pm_start_servers
-        label: {"zh-CN":"起始进程 (pm.start_servers)","en":"Initial workers (pm.start_servers)"}
+        label: {"zh-CN":"起始进程 (pm.start_servers)","en":"Initial workers (pm.start_servers)","zh-TW":"初始行程數 (pm.start_servers)","ja":"初期ワーカー数 (pm.start_servers)","ko":"초기 작업자 수 (pm.start_servers)","de":"Anfängliche Prozesse (pm.start_servers)","fr":"Processus initiaux (pm.start_servers)","ru":"Начальное число процессов (pm.start_servers)","vi":"Số tiến trình ban đầu (pm.start_servers)"}
         placeholder: "4"
       - key: pm_min_spare_servers
-        label: {"zh-CN":"最小空闲 (pm.min_spare_servers)","en":"Minimum idle (pm.min_spare_servers)"}
+        label: {"zh-CN":"最小空闲 (pm.min_spare_servers)","en":"Minimum idle (pm.min_spare_servers)","zh-TW":"閒置行程下限 (pm.min_spare_servers)","ja":"待機ワーカー数の下限 (pm.min_spare_servers)","ko":"최소 유휴 작업자 (pm.min_spare_servers)","de":"Min. freie Prozesse (pm.min_spare_servers)","fr":"Minimum de processus libres (pm.min_spare_servers)","ru":"Минимум свободных процессов (pm.min_spare_servers)","vi":"Số tiến trình rảnh tối thiểu (pm.min_spare_servers)"}
         placeholder: "2"
       - key: pm_max_spare_servers
-        label: {"zh-CN":"最大空闲 (pm.max_spare_servers)","en":"Maximum idle (pm.max_spare_servers)"}
+        label: {"zh-CN":"最大空闲 (pm.max_spare_servers)","en":"Maximum idle (pm.max_spare_servers)","zh-TW":"閒置行程上限 (pm.max_spare_servers)","ja":"待機ワーカー数の上限 (pm.max_spare_servers)","ko":"최대 유휴 작업자 (pm.max_spare_servers)","de":"Max. freie Prozesse (pm.max_spare_servers)","fr":"Maximum de processus libres (pm.max_spare_servers)","ru":"Максимум свободных процессов (pm.max_spare_servers)","vi":"Số tiến trình rảnh tối đa (pm.max_spare_servers)"}
         placeholder: "8"
+  - id: tcp
+    label: {"zh-CN":"PHP-FPM 按需 TCP 连接池","en":"PHP-FPM on-demand TCP pool","zh-TW":"PHP-FPM 隨需 TCP 行程池","ja":"PHP-FPM オンデマンド TCP プール","ko":"PHP-FPM 온디맨드 TCP 풀","de":"PHP-FPM TCP-Pool bei Bedarf","fr":"Pool TCP PHP-FPM à la demande","ru":"Пул TCP PHP-FPM по запросу","vi":"Nhóm TCP PHP-FPM theo nhu cầu"}
+    fields:
+      - key: tcp_max_children
+        label: {"zh-CN":"最大进程数 (pm.max_children)","en":"Maximum workers (pm.max_children)","zh-TW":"行程數上限 (pm.max_children)","ja":"ワーカー数の上限 (pm.max_children)","ko":"최대 작업자 수 (pm.max_children)","de":"Max. Prozesse (pm.max_children)","fr":"Nombre maximal de processus (pm.max_children)","ru":"Максимум процессов (pm.max_children)","vi":"Số tiến trình tối đa (pm.max_children)"}
+        placeholder: "8"
+      - key: tcp_idle_timeout
+        label: {"zh-CN":"空闲超时 (pm.process_idle_timeout)","en":"Idle timeout (pm.process_idle_timeout)","zh-TW":"閒置逾時 (pm.process_idle_timeout)","ja":"アイドルタイムアウト (pm.process_idle_timeout)","ko":"유휴 시간 제한 (pm.process_idle_timeout)","de":"Leerlaufzeitlimit (pm.process_idle_timeout)","fr":"Délai d’inactivité (pm.process_idle_timeout)","ru":"Тайм-аут простоя (pm.process_idle_timeout)","vi":"Thời gian chờ khi rảnh (pm.process_idle_timeout)"}
+        placeholder: "30s"
+      - key: tcp_max_requests
+        label: {"zh-CN":"单进程请求上限 (pm.max_requests)","en":"Requests per worker (pm.max_requests)","zh-TW":"每個行程的請求數 (pm.max_requests)","ja":"ワーカーあたりのリクエスト数 (pm.max_requests)","ko":"작업자당 요청 수 (pm.max_requests)","de":"Anfragen pro Prozess (pm.max_requests)","fr":"Requêtes par processus (pm.max_requests)","ru":"Запросов на процесс (pm.max_requests)","vi":"Yêu cầu trên mỗi tiến trình (pm.max_requests)"}
+        placeholder: "1000"
   - id: opcache
-    label: {"en":"OPcache / JIT","zh-CN":"OPcache / JIT"}
+    label: {"en":"OPcache / JIT","zh-CN":"OPcache / JIT","zh-TW":"OPcache / JIT","ja":"OPcache / JIT","ko":"OPcache / JIT","de":"OPcache / JIT","fr":"OPcache / JIT","ru":"OPcache / JIT","vi":"OPcache / JIT"}
     fields:
       - key: opcache_memory_consumption
-        label: {"zh-CN":"OPcache 内存 MB","en":"OPcache memory (MB)"}
+        label: {"zh-CN":"OPcache 内存 MB","en":"OPcache memory (MB)","zh-TW":"OPcache 記憶體 (MB)","ja":"OPcache メモリ (MB)","ko":"OPcache 메모리 (MB)","de":"OPcache-Speicher (MB)","fr":"Mémoire OPcache (MB)","ru":"Память OPcache (MB)","vi":"Bộ nhớ OPcache (MB)"}
         placeholder: "128"
       - key: opcache_interned_strings_buffer
-        label: {"zh-CN":"字符串缓冲 MB","en":"String buffer (MB)"}
+        label: {"zh-CN":"字符串缓冲 MB","en":"String buffer (MB)","zh-TW":"字串緩衝區 (MB)","ja":"文字列バッファー (MB)","ko":"문자열 버퍼 (MB)","de":"Zeichenkettenpuffer (MB)","fr":"Tampon de chaînes (MB)","ru":"Буфер строк (MB)","vi":"Bộ đệm chuỗi (MB)"}
         placeholder: "16"
       - key: opcache_max_accelerated_files
-        label: {"zh-CN":"最大缓存脚本数","en":"Cached script limit"}
+        label: {"zh-CN":"最大缓存脚本数","en":"Cached script limit","zh-TW":"快取指令碼上限","ja":"キャッシュスクリプト上限","ko":"캐시된 스크립트 한도","de":"Max. Skripte im Cache","fr":"Limite de scripts en cache","ru":"Лимит скриптов в кэше","vi":"Giới hạn tập lệnh trong bộ nhớ đệm"}
         placeholder: "10000"
       - key: opcache_revalidate_freq
-        label: {"zh-CN":"校验频率 秒","en":"Recheck interval (s)"}
+        label: {"zh-CN":"校验频率 秒","en":"Recheck interval (s)","zh-TW":"重新驗證間隔（秒）","ja":"再確認間隔（秒）","ko":"재검사 간격(초)","de":"Prüfintervall (s)","fr":"Intervalle de vérification (s)","ru":"Интервал проверки (с)","vi":"Khoảng kiểm tra lại (giây)"}
         placeholder: "2"
       - key: opcache_jit
-        label: {"zh-CN":"JIT 模式 (opcache.jit)","en":"JIT mode (opcache.jit)"}
+        label: {"zh-CN":"JIT 模式 (opcache.jit)","en":"JIT mode (opcache.jit)","zh-TW":"JIT 模式 (opcache.jit)","ja":"JIT モード (opcache.jit)","ko":"JIT 모드 (opcache.jit)","de":"JIT-Modus (opcache.jit)","fr":"Mode JIT (opcache.jit)","ru":"Режим JIT (opcache.jit)","vi":"Chế độ JIT (opcache.jit)"}
         type: select
         options:
-          - {"value":"tracing","label":{"zh-CN":"tracing（推荐）","en":"tracing (recommended)"}}
-          - {"value":"function","label":{"zh-CN":"函数","en":"function"}}
-          - {"value":"disable","label":{"zh-CN":"disable（关闭）","en":"disable (off)"}}
+          - {"value":"tracing","label":{"zh-CN":"tracing（推荐）","en":"tracing (recommended)","zh-TW":"tracing（建議）","ja":"tracing（推奨）","ko":"tracing(권장)","de":"tracing (empfohlen)","fr":"tracing (recommandé)","ru":"tracing (рекомендуется)","vi":"tracing (khuyên dùng)"}}
+          - {"value":"function","label":{"zh-CN":"函数","en":"function","zh-TW":"函式","ja":"関数","ko":"함수","de":"Funktion","fr":"Fonction","ru":"Функция","vi":"Hàm"}}
+          - {"value":"disable","label":{"zh-CN":"disable（关闭）","en":"disable (off)","zh-TW":"disable（停用）","ja":"disable（無効）","ko":"disable(끄기)","de":"disable (aus)","fr":"disable (désactivé)","ru":"disable (выкл.)","vi":"disable (tắt)"}}
       - key: opcache_jit_buffer_size
-        label: {"zh-CN":"JIT 缓冲大小","en":"JIT buffer"}
+        label: {"zh-CN":"JIT 缓冲大小","en":"JIT buffer","zh-TW":"JIT 緩衝區","ja":"JIT バッファー","ko":"JIT 버퍼","de":"JIT-Puffer","fr":"Tampon JIT","ru":"Буфер JIT","vi":"Bộ đệm JIT"}
         placeholder: "64M"
   - id: security
-    label: {"zh-CN":"禁用函数与 Session","en":"Functions and sessions"}
+    label: {"zh-CN":"禁用函数与 Session","en":"Functions and sessions","zh-TW":"函式與工作階段","ja":"関数とセッション","ko":"함수 및 세션","de":"Funktionen und Sitzungen","fr":"Fonctions et sessions","ru":"Функции и сеансы","vi":"Hàm và phiên"}
     fields:
       - key: disable_functions
-        label: {"zh-CN":"禁用危险函数（逗号分隔）","en":"Disabled functions (comma-separated)"}
+        label: {"zh-CN":"禁用危险函数（逗号分隔）","en":"Disabled functions (comma-separated)","zh-TW":"停用的函式（以逗號分隔）","ja":"無効にする関数（カンマ区切り）","ko":"비활성 함수(쉼표로 구분)","de":"Deaktivierte Funktionen (kommagetrennt)","fr":"Fonctions désactivées (séparées par des virgules)","ru":"Отключённые функции через запятую","vi":"Hàm bị tắt (phân tách bằng dấu phẩy)"}
         type: textarea
         placeholder: "exec,shell_exec,system,passthru"
       - key: session_save_handler
-        label: {"zh-CN":"Session 存储驱动","en":"Session driver"}
+        label: {"zh-CN":"Session 存储驱动","en":"Session driver","zh-TW":"工作階段儲存驅動","ja":"セッションハンドラー","ko":"세션 드라이버","de":"Sitzungstreiber","fr":"Gestionnaire de session","ru":"Обработчик сеансов","vi":"Trình xử lý phiên"}
         type: select
         options:
-          - {"value":"files","label":{"zh-CN":"文件","en":"files"}}
-          - {"value":"redis","label":{"en":"redis","zh-CN":"redis"}}
+          - {"value":"files","label":{"zh-CN":"文件","en":"files","zh-TW":"檔案","ja":"ファイル","ko":"파일","de":"Dateien","fr":"Fichiers","ru":"Файлы","vi":"Tệp"}}
+          - {"value":"redis","label":{"en":"redis","zh-CN":"redis","zh-TW":"redis","ja":"redis","ko":"redis","de":"redis","fr":"redis","ru":"redis","vi":"redis"}}
       - key: session_save_path
-        label: {"zh-CN":"Session 存储路径","en":"Session path"}
+        label: {"zh-CN":"Session 存储路径","en":"Session path","zh-TW":"工作階段儲存路徑","ja":"セッション保存先","ko":"세션 경로","de":"Sitzungspfad","fr":"Chemin des sessions","ru":"Путь к сеансам","vi":"Đường dẫn phiên"}
         placeholder: "/tmp"
       - key: session_gc_maxlifetime
-        label: {"zh-CN":"Session 有效期 秒","en":"Session lifetime (s)"}
+        label: {"zh-CN":"Session 有效期 秒","en":"Session lifetime (s)","zh-TW":"工作階段有效期（秒）","ja":"セッションの有効期間（秒）","ko":"세션 수명(초)","de":"Sitzungsdauer (s)","fr":"Durée de session (s)","ru":"Время жизни сеанса (с)","vi":"Thời hạn phiên (giây)"}
         placeholder: "1440"
 preset:
   values: {"pm":"dynamic","upload_max_filesize":"100M","post_max_size":"100M","max_execution_time":"120","opcache_max_accelerated_files":"100000","opcache_revalidate_freq":"3","opcache_jit":"tracing"}
   scenarios:
     - id: "50"
-      label: {"zh-CN":"WordPress / 通用 (~50 MB)","en":"WordPress / General (~50 MB)"}
+      label: {"zh-CN":"WordPress / 通用 (~50 MB)","en":"WordPress / General (~50 MB)","zh-TW":"WordPress / 一般 (~50 MB)","ja":"WordPress / 汎用 (~50 MB)","ko":"WordPress / 일반 (~50 MB)","de":"WordPress / Allgemein (~50 MB)","fr":"WordPress / Général (~50 MB)","ru":"WordPress / общий (~50 MB)","vi":"WordPress / Chung (~50 MB)"}
       values: {"memory_limit":"256M","_process":"50","_cap":"128"}
     - id: "80"
-      label: {"zh-CN":"Laravel / 框架 (~80 MB)","en":"Laravel / Framework (~80 MB)"}
+      label: {"zh-CN":"Laravel / 框架 (~80 MB)","en":"Laravel / Framework (~80 MB)","zh-TW":"Laravel / 框架 (~80 MB)","ja":"Laravel / フレームワーク (~80 MB)","ko":"Laravel / 프레임워크 (~80 MB)","de":"Laravel / Framework (~80 MB)","fr":"Laravel / Framework (~80 MB)","ru":"Laravel / фреймворк (~80 MB)","vi":"Laravel / Khung ứng dụng (~80 MB)"}
       values: {"memory_limit":"512M","_process":"80","_cap":"256"}
     - id: "128"
-      label: {"zh-CN":"重型应用 (~128 MB)","en":"Heavy apps (~128 MB)"}
+      label: {"zh-CN":"重型应用 (~128 MB)","en":"Heavy apps (~128 MB)","zh-TW":"大型應用 (~128 MB)","ja":"高負荷アプリ (~128 MB)","ko":"고부하 앱 (~128 MB)","de":"Große Anwendungen (~128 MB)","fr":"Applications lourdes (~128 MB)","ru":"Тяжёлые приложения (~128 MB)","vi":"Ứng dụng nặng (~128 MB)"}
       values: {"memory_limit":"512M","_process":"128","_cap":"512"}
   scale:
     - {"key":"_budget","divide":2,"min":256}

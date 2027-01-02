@@ -2,12 +2,39 @@ groups:
   - id: general
     label: {"zh-CN":"常规设置","en":"General"}
     fields:
+      - key: worker_rlimit_nofile
+        label: {"zh-CN":"worker_rlimit_nofile","en":"worker_rlimit_nofile"}
+        placeholder: "65535"
+      - key: worker_shutdown_timeout
+        label: {"zh-CN":"worker_shutdown_timeout","en":"worker_shutdown_timeout"}
+        placeholder: "10s"
       - key: worker_processes
         label: {"zh-CN":"工作进程数 (worker_processes)","en":"Workers (worker_processes)"}
         placeholder: "auto"
       - key: worker_connections
         label: {"zh-CN":"最大连接数 (worker_connections)","en":"Connection limit (worker_connections)"}
         placeholder: "65535"
+      - key: keepalive_requests
+        label: {"zh-CN":"keepalive_requests","en":"keepalive_requests"}
+        placeholder: "1000"
+      - key: keepalive_time
+        label: {"zh-CN":"keepalive_time","en":"keepalive_time"}
+        placeholder: "1h"
+      - key: client_body_timeout
+        label: {"zh-CN":"client_body_timeout","en":"client_body_timeout"}
+        placeholder: "60s"
+      - key: client_header_timeout
+        label: {"zh-CN":"client_header_timeout","en":"client_header_timeout"}
+        placeholder: "60s"
+      - key: large_client_header_buffers
+        label: {"zh-CN":"large_client_header_buffers","en":"large_client_header_buffers"}
+        placeholder: "4 8k"
+      - key: client_body_in_file_only
+        label: {"zh-CN":"client_body_in_file_only","en":"client_body_in_file_only"}
+        placeholder: "off"
+      - key: client_body_in_single_buffer
+        label: {"zh-CN":"client_body_in_single_buffer","en":"client_body_in_single_buffer"}
+        placeholder: "off"
       - key: keepalive_timeout
         label: {"zh-CN":"长连接超时 (keepalive_timeout)","en":"Keep-alive timeout (keepalive_timeout)"}
         placeholder: "60"
@@ -32,6 +59,39 @@ groups:
   - id: proxy
     label: {"zh-CN":"反向代理","en":"Reverse proxy"}
     fields:
+      - key: proxy_buffering
+        label: {"zh-CN":"proxy_buffering","en":"proxy_buffering"}
+        placeholder: "on"
+      - key: proxy_request_buffering
+        label: {"zh-CN":"proxy_request_buffering","en":"proxy_request_buffering"}
+        placeholder: "on"
+      - key: proxy_buffer_size
+        label: {"zh-CN":"proxy_buffer_size","en":"proxy_buffer_size"}
+        placeholder: "8k"
+      - key: proxy_buffers
+        label: {"zh-CN":"proxy_buffers","en":"proxy_buffers"}
+        placeholder: "8 8k"
+      - key: proxy_busy_buffers_size
+        label: {"zh-CN":"proxy_busy_buffers_size","en":"proxy_busy_buffers_size"}
+        placeholder: "16k"
+      - key: proxy_temp_file_write_size
+        label: {"zh-CN":"proxy_temp_file_write_size","en":"proxy_temp_file_write_size"}
+        placeholder: "16k"
+      - key: proxy_max_temp_file_size
+        label: {"zh-CN":"proxy_max_temp_file_size","en":"proxy_max_temp_file_size"}
+        placeholder: "1024m"
+      - key: proxy_http_version
+        label: {"zh-CN":"proxy_http_version","en":"proxy_http_version"}
+        placeholder: "1.1"
+      - key: proxy_next_upstream
+        label: {"zh-CN":"proxy_next_upstream","en":"proxy_next_upstream"}
+        placeholder: "error timeout"
+      - key: proxy_next_upstream_timeout
+        label: {"zh-CN":"proxy_next_upstream_timeout","en":"proxy_next_upstream_timeout"}
+        placeholder: "0"
+      - key: proxy_next_upstream_tries
+        label: {"zh-CN":"proxy_next_upstream_tries","en":"proxy_next_upstream_tries"}
+        placeholder: "0"
       - key: proxy_connect_timeout
         label: {"zh-CN":"连接上游超时 (proxy_connect_timeout)","en":"Connection timeout (proxy_connect_timeout)"}
         placeholder: "60s"
@@ -50,6 +110,18 @@ groups:
         options:
           - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
           - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+      - key: gzip_buffers
+        label: {"zh-CN":"gzip_buffers","en":"gzip_buffers"}
+        placeholder: "32 4k"
+      - key: gzip_http_version
+        label: {"zh-CN":"gzip_http_version","en":"gzip_http_version"}
+        placeholder: "1.1"
+      - key: gzip_disable
+        label: {"zh-CN":"gzip_disable","en":"gzip_disable"}
+        placeholder: "msie6"
+      - key: gzip_static
+        label: {"zh-CN":"gzip_static","en":"gzip_static"}
+        placeholder: "off"
       - key: gzip_min_length
         label: {"zh-CN":"最小压缩体积 (gzip_min_length)","en":"Minimum size (gzip_min_length)"}
         placeholder: "1k"
@@ -77,6 +149,9 @@ groups:
         options:
           - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
           - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+      - key: brotli_window
+        label: {"zh-CN":"brotli_window","en":"brotli_window"}
+        placeholder: "512k"
       - key: brotli_comp_level
         label: {"zh-CN":"Brotli 级别 0–11","en":"Brotli level 0–11"}
         placeholder: "6"
@@ -95,6 +170,8 @@ groups:
           - {"value":"always","label":{"zh-CN":"始终","en":"always"}}
 preset:
   values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6","brotli":"on","brotli_comp_level":"6","brotli_static":"on","proxy_connect_timeout":"60s","proxy_read_timeout":"60s","proxy_send_timeout":"60s"}
+  scale:
+    - {key: worker_processes, from: cores, min: 1, max: 128}
   tiers:
     - min_mb: 0
       values: {"worker_connections":"10240","client_max_body_size":"50m"}

@@ -136,4 +136,67 @@ grep -Fxq '[rollback] stopped' <<<"$transcript"
 test "$(bash run.sh detect)" = $'stopped\t0.6.87'
 ARMILORE_UPGRADE_CONTAINER="$(cat "$root/cid")" ARG_TAG=0.6.88 bash run.sh upgrade
 test "$(bash run.sh detect)" = $'running\t0.6.88'
+
+# Exercise the same pool preparation and cleanup hooks as the transaction.
+# The initial detect uses the Docker stub and leaves the new instance absent.
+(
+    export ARMILORE_INSTANCE_NAME=php-ci
+    source ../php/run.sh detect >/dev/null
+    inst="$ARMILORE_INSTANCE_NAME"
+    dir="$ARMILORE_DOCKER_APPS_DIR/$inst"
+    next="$dir/.env.next"
+    pool="$dir/conf/php-fpm.d/tcp.conf"
+    mkdir -p "$dir/conf" "$dir/logs"
+    action=install
+    wanted="$(sed -n 's/^version: "\([^"]*\)"$/\1/p' data.yml)"
+    ARG_TAG="$wanted"
+    write_env "$next"
+    grep -Fxq 'PHP_BIND_HOST=127.0.0.1' "$next"
+    grep -Fxq 'PHP_FPM_PORT=9000' "$next"
+    grep -Fxq 'ARMILORE_PACKAGE_MIRROR=default' "$next"
+    for bad in 0 65536 0123; do
+        if compose_port 9000 "$bad"; then exit 1; fi
+    done
+    for bad in 999.0.0.1 01.2.3.4 deadbeef ::1::1 1:2:3; do
+        if compose_bind_host "$bad"; then exit 1; fi
+    done
+    if php_mirror_host unknown; then exit 1; fi
+    ARG_BIND=2001:db8::1 ARG_FPM_PORT=9001 ARG_PACKAGE_MIRROR=ustc write_env "$next"
+    grep -Fxq 'PHP_BIND_HOST=[2001:db8::1]' "$next"
+    grep -Fxq 'PHP_FPM_PORT=9001' "$next"
+    grep -Fxq 'ARMILORE_PACKAGE_MIRROR=ustc' "$next"
+    prepare_install
+    grep -Fxq "listen = $ARMILORE_DOCKER_DIR/run/php/$inst/php-fpm.sock" "$dir/conf/php-fpm.d/www.conf"
+    render_network() { printf '    network_mode: %s\n' "$network_mode"; }
+    candidate=(render_network)
+    network_mode=bridge
+    php_prepare_tcp
+    test "$php_tcp_binding" = '2001:db8::1|9001'
+    grep -Fxq '[tcp]' "$pool"
+    grep -Fxq 'listen = 0.0.0.0:9000' "$pool"
+    grep -Fxq 'pm = ondemand' "$pool"
+    grep -Fxq 'pm.process_idle_timeout = 30s' "$pool"
+    finish_deploy 1
+    test ! -e "$pool"
+    php_prepare_tcp
+    sed -i 's/^pm.max_children = 8$/pm.max_children = 12/' "$pool"
+    network_mode=host
+    action=rollback
+    if php_prepare_tcp; then exit 1; fi
+    printf 'APP_IMAGE_TAG=%s\n' "$wanted" > "$next"
+    php_prepare_tcp
+    test ! -e "$pool"
+    grep -Fxq 'pm.max_children = 12' "$pool.disabled"
+    finish_deploy 1
+    grep -Fxq 'pm.max_children = 12' "$pool"
+    php_prepare_tcp
+    finish_deploy 0
+    test ! -e "$pool"
+    network_mode=bridge
+    php_prepare_tcp
+    grep -Fxq 'pm.max_children = 12' "$pool"
+    finish_deploy 1
+    test ! -e "$pool"
+    grep -Fxq 'pm.max_children = 12' "$pool.disabled"
+)
 echo "Container lifecycle passed"

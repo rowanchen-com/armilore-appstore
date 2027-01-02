@@ -65,6 +65,31 @@ web_read_guard() {
     fi
 }
 
+web_listeners() {
+    local source="$1" host site
+    web_http="$(compose_setting "$source" OPENRESTY_HTTP_PORT 80)"
+    web_https="$(compose_setting "$source" OPENRESTY_HTTPS_PORT 443)"
+    host="$(compose_setting "$source" OPENRESTY_BIND_HOST 0.0.0.0)"
+    site="$(compose_setting "$source" OPENRESTY_SITE_DIR "$ARMILORE_ROOT/sites")"
+    validate_sites_dir "$site" || { echo 'Invalid website directory' >&2; return 2; }
+    compose_port 80 "$web_http" >/dev/null
+    compose_port 443 "$web_https" >/dev/null
+    [[ $web_http != "$web_https" ]] || { echo 'HTTP and HTTPS require distinct ports' >&2; return 2; }
+    web_host="$(compose_bind_host "$host")"
+}
+
+web_listen() {
+    local port="$1" flags="${2:-}"
+    if [[ $web_host == 0.0.0.0 ]]; then
+        printf '    listen %s%s;\n' "$port" "$flags"
+        if grep -q . /proc/net/if_inet6 2>/dev/null; then
+            printf '    listen [::]:%s%s;\n' "$port" "$flags"
+        fi
+    else
+        printf '    listen %s:%s%s;\n' "$web_host" "$port" "$flags"
+    fi
+}
+
 web_stage_http() {
     local previous="$conf/armilore-http.conf"
     if [[ -f $previous ]]; then
@@ -88,6 +113,23 @@ server {
     location / { return 404; }
 }
 EOF
+    # Reserve both configured ports without taking the default_server flag
+    # away from a site. The explicit HTTPS guard owns it when enabled.
+    {
+        echo 'server {'
+        web_listen "$web_http"
+        echo '    server_name armilore.invalid;'
+        echo '    return 404;'
+        echo '}'
+        if (( !anti && !reject )); then
+            echo 'server {'
+            web_listen "$web_https" ' ssl'
+            echo '    server_name armilore.invalid;'
+            echo '    ssl_reject_handshake on;'
+            echo '    return 404;'
+            echo '}'
+        fi
+    } >>"$web_stage/armilore-http.conf"
 }
 
 web_stage_guard() {
@@ -109,10 +151,8 @@ web_stage_guard() {
             web_publish .https-guard.crt
         fi
         {
-            printf '%s\nserver {\n    listen 443 ssl default_server;\n' "$marker"
-            if grep -q . /proc/net/if_inet6 2>/dev/null; then
-                echo '    listen [::]:443 ssl default_server;'
-            fi
+            printf '%s\nserver {\n' "$marker"
+            web_listen "$web_https" ' ssl default_server'
             echo '    server_name _;'
             if (( reject )); then
                 echo '    ssl_reject_handshake on;'

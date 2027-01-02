@@ -11,7 +11,7 @@ services:
       - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/mongo:ro
       - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/configdb:/data/configdb
     environment:
-      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_USERNAME: "${MONGO_INITDB_ROOT_USERNAME:-root}"
       MONGO_INITDB_ROOT_PASSWORD: "${MONGO_INITDB_ROOT_PASSWORD:?Missing root password}"
     command: ["mongod", "--config", "/etc/mongo/mongod.conf"]
     healthcheck:

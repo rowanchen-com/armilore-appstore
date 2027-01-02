@@ -111,9 +111,11 @@ if ($mode === 'verify') {
         fail('The running PIE layer differs from the deployment');
     }
     if ($toggle = getenv('TOGGLE')) {
-        [$action, $name] = explode(':', $toggle, 2);
-        if (($rows[$name]['installed'] ?? null) !== ($action === 'extension-install')) {
-            fail("Unexpected state for $name. Check the additional INI files.");
+        [$action, $names] = explode(':', $toggle, 2);
+        foreach (explode(',', $names) as $name) {
+            if (($rows[$name]['installed'] ?? null) !== ($action !== 'extension-uninstall')) {
+                fail("Unexpected state for $name. Check the additional INI files.");
+            }
         }
     }
     foreach (glob("$enabled/10-*.ini") as $file) {
@@ -124,7 +126,7 @@ if ($mode === 'verify') {
     }
     exit;
 }
-if (strlen($request) > 4096 || ($mode !== 'select' && str_contains($request, ','))) {
+if (strlen($request) > 4096 || (!in_array($mode, ['select', 'extensions-apply'], true) && str_contains($request, ','))) {
     fail('Invalid extension selection');
 }
 $selection = $request === '' && $mode === 'select' ? [] : explode(',', $request);
@@ -136,6 +138,15 @@ foreach ($selection as $value) {
     }
     $seen[$name] = true;
     $row = $rows[$name] ?? null;
+    if ($mode === 'extensions-apply') {
+        if (!$row || $row['kind'] !== 'prebuilt' || !$row['supported']) {
+            fail('The preset requires an unsupported module');
+        }
+        if (!$row['installed']) {
+            echo "prebuilt $name\n";
+        }
+        continue;
+    }
     if (!$row) {
         if (!packageName($value) || $mode === 'extension-uninstall') {
             fail('Expected a known extension name or a valid PIE vendor/package');
@@ -176,39 +187,46 @@ php_enable_file() {
 }
 
 php_toggle_prebuilt() (
-    local action="$1" cid="$2" dir="$3" name="$4" reloading=0 packages
-    local enabled="$dir/conf/extensions-enabled" save='' file="$dir/conf/extensions-enabled/10-$name.ini"
-    [[ $name =~ ^[a-z][a-z0-9_-]*$ && ! -L $file && ( ! -e $file || -f $file ) ]] || exit 1
-    packages="$(sed -n 's/^ARMILORE_PIE_PACKAGES=//p' "$dir/.env")"
-    if [[ -f $file ]]; then
-        save="$(mktemp "$enabled/.previous-XXXXXXXX")"
-        cp -p -- "$file" "$save"
-    fi
+    local action="$1" cid="$2" dir="$3" resolved="$4" reloading=0 packages kind name file
+    local enabled="$dir/conf/extensions-enabled" save names='' changed=()
+    packages="$(compose_setting "$dir/.env" ARMILORE_PIE_PACKAGES '')"
+    save="$(mktemp -d "$enabled/.previous-XXXXXXXX")"
     restore_extension() {
         local code=$?
         trap - EXIT
         trap '' TERM INT
         if (( code != 0 )); then
-            if [[ -n $save ]]; then mv -fT -- "$save" "$file"; else rm -f -- "$file"; fi
+            echo '[rollback] started' >&2
+            for name in "${changed[@]}"; do
+                file="$enabled/10-$name.ini"
+                if [[ -f $save/$name ]]; then mv -fT -- "$save/$name" "$file"; else rm -f -- "$file"; fi
+            done
             if (( reloading )); then
-                php_check_config "$cid" && php_reload "$cid" || echo '[rollback] failed to reload the restored PHP configuration' >&2
+                php_check_config "$cid" && php_reload "$cid" || { echo '[rollback] failed' >&2; exit 1; }
             fi
-        elif [[ -n $save ]]; then
-            rm -f -- "$save"
+            echo '[rollback] restored' >&2
         fi
+        rm -rf -- "$save"
         exit "$code"
     }
     trap restore_extension EXIT
     trap 'exit 143' TERM INT
-    if [[ $action == extension-install ]]; then
-        php_enable_file "$enabled" "$name"
-    else
-        rm -- "$file"
-    fi
+    while IFS=' ' read -r kind name; do
+        file="$enabled/10-$name.ini"
+        [[ $kind == prebuilt && $name =~ ^[a-z][a-z0-9_-]*$ && ! -L $file && ( ! -e $file || -f $file ) ]] || exit 1
+        if [[ -f $file ]]; then cp -p -- "$file" "$save/$name"; fi
+        names+="${names:+,}$name"
+        changed+=("$name")
+        if [[ $action == extension-uninstall ]]; then
+            rm -- "$file"
+        else
+            php_enable_file "$enabled" "$name"
+        fi
+    done <<< "$resolved"
     php_check_config "$cid"
-    php_inventory verify "$cid" "$packages" "$action:$name"
+    php_inventory verify "$cid" "$packages" "$action:$names"
     reloading=1
-    php_reload "$cid" "$action" "$name"
+    php_reload "$cid" "$action" "$names"
 )
 
 php_change_extension() {
@@ -222,11 +240,16 @@ php_change_extension() {
     flock -n "$lock" || { echo 'An extension change is already in progress' >&2; return 1; }
     [[ -f $dir/.env && ! -L $dir/.env ]] || return 1
     php_check_mount "$cid" "$dir"
-    resolved="$(php_inventory "$operation" "$cid" "${ARG_EXTENSION:?Missing extension}")"
+    if [[ $operation == extensions-apply ]]; then
+        resolved="$(php_inventory "$operation" "$cid" "${ARG_EXTENSIONS:?Missing preset selection}")"
+        [[ -n $resolved ]] || return 0
+    else
+        resolved="$(php_inventory "$operation" "$cid" "${ARG_EXTENSION:?Missing extension}")"
+    fi
     IFS=' ' read -r kind value <<< "$resolved"
     [[ $cid == "$(compose_container_id)" ]] || return 1
     case "$kind" in
-        prebuilt) php_toggle_prebuilt "$operation" "$cid" "$dir" "$value" ;;
+        prebuilt) php_toggle_prebuilt "$operation" "$cid" "$dir" "$resolved" ;;
         pie) php_change_layer "$operation" "$cid" "$dir" "$value" ;;
         *) return 2 ;;
     esac

@@ -5,6 +5,18 @@
 php_stage='' php_layer_target='' php_requested_packages='' php_packages=''
 php_local_ref='' php_prior_id='' php_built_id='' php_validate=0
 
+php_mirror_host() {
+    case "$1" in
+        default) return 0 ;;
+        ustc) printf mirrors.ustc.edu.cn ;;
+        tuna) printf mirrors.tuna.tsinghua.edu.cn ;;
+        aliyun) printf mirrors.aliyun.com ;;
+        tencent) printf mirrors.cloud.tencent.com ;;
+        huawei) printf repo.huaweicloud.com ;;
+        *) echo 'Unknown extension mirror' >&2; return 2 ;;
+    esac
+}
+
 php_change_layer() {
     local operation="$1" cid="$2" dir="$3" package="$4" item current
     local ARMILORE_CURRENT_NAME="${ARMILORE_CONTAINER_NAME:-armilore-$ARMILORE_INSTANCE_NAME}"
@@ -35,7 +47,33 @@ php_layer_recipe() {
     IFS=, read -ra names <<< "$packages"
     printf '# syntax=docker/dockerfile:1\nFROM ghcr.io/armilore/php:%s-fpm\n' "$tag"
     printf 'LABEL org.armilore.php.instance="%s"\n' "$inst"
-    printf "RUN <<'LAYER'\nset -eu\nset --"
+    printf "RUN <<'LAYER'\nset -eu\n"
+    local host
+    host="$(php_mirror_host "${ARMILORE_PACKAGE_MIRROR:-default}")" || return 2
+    if [[ -n $host ]]; then
+        printf "mirror='%s'\n" "$host"
+        cat <<'MIRROR'
+for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$source" ] || continue
+    sed -i -E "s|https?://deb\.debian\.org/|https://$mirror/|g" "$source"
+done
+composer_url="https://$mirror/composer"
+if [ "$mirror" = repo.huaweicloud.com ]; then composer_url="https://$mirror/repository/php"; fi
+# Some Debian mirrors do not carry a Packagist index. Keep signature and
+# certificate checks on and retain official Composer sources in that case.
+if php -n -r '
+    $context = stream_context_create(["http" => ["timeout" => 5, "follow_location" => 0]]);
+    $data = @file_get_contents($argv[1] . "/packages.json", false, $context, 0, 1048576);
+    $index = json_decode($data ?: "", true);
+    exit(isset($index["metadata-url"]) || isset($index["provider-includes"]) ? 0 : 1);
+' "$composer_url"; then
+    COMPOSER_ALLOW_SUPERUSER=1 composer config --global repos.packagist composer "$composer_url"
+else
+    echo 'No Composer index at the chosen mirror, using Packagist.' >&2
+fi
+MIRROR
+    fi
+    printf 'set --'
     for item in "${names[@]}"; do
         [[ ${#item} -le 128 && $item =~ ^[a-z0-9]+([._-][a-z0-9]+)*/[a-z0-9]+([._-][a-z0-9]+)*$ ]] || return 2
         printf " '%s'" "$item"
@@ -160,6 +198,8 @@ php_prepare_layer() {
     fi
     if [[ -n $php_packages ]]; then
         mkdir -p -- "$recipe"
+        local ARMILORE_PACKAGE_MIRROR
+        ARMILORE_PACKAGE_MIRROR="$(compose_setting "$next" ARMILORE_PACKAGE_MIRROR default)"
         php_layer_recipe "$wanted" "$php_packages" > "$php_stage/Dockerfile"
     fi
     if [[ $action == rollback ]]; then
@@ -211,7 +251,9 @@ php_prepare_layer() {
 prepare_deploy() {
     local recipe="$dir/.armilore-pie" item
     php_prepare_layer
+    php_prepare_tcp
     (( php_validate )) || return 0
+    php_prepare_status
     # A slow build or a pull when removing the final package can outlive
     # the container or settings reviewed at the start of the operation.
     if [[ -n $php_layer_target ]]; then
@@ -242,17 +284,30 @@ verify_deploy() {
     local cid
     if (( php_validate )); then
         cid="$(compose_container_id)"
+        php_verify_tcp "$cid"
         php_check_mount "$cid" "$dir"
         php_check_config "$cid"
         php_inventory verify "$cid" "$php_packages"
-        if [[ -n $php_layer_target ]]; then php_reload "$cid"; fi
+        if [[ -n $php_layer_target ]]; then
+            php_reload "$cid"
+        else
+            # Compose can report running before FPM has opened its sockets.
+            php_fpm_status "$cid" 0 >/dev/null
+        fi
     fi
 }
 
 finish_deploy() {
     local code="$1" enabled="$dir/conf/extensions-enabled" recipe="$dir/.armilore-pie"
+    if (( code != 0 )) && [[ -n $php_tcp_change ]]; then
+        php_restore_tcp || return 1
+    fi
     [[ -n $php_stage && -d $php_stage && ! -L $php_stage ]] || return 0
     if (( code != 0 )); then
+        if [[ -f $php_stage/previous-www ]]; then
+            [[ ! -L $dir/conf && ! -L $dir/conf/php-fpm.d ]] &&
+                mv -fT -- "$php_stage/previous-www" "$dir/conf/php-fpm.d/www.conf" || return 1
+        fi
         if [[ -f $php_stage/previous-Dockerfile ]]; then
             [[ ! -L $recipe ]] && mv -fT -- "$php_stage/previous-Dockerfile" "$recipe/Dockerfile" || return 1
         elif [[ -f $php_stage/created-Dockerfile ]]; then

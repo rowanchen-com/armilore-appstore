@@ -174,6 +174,11 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
                     | "web.stub_status"
                     | "web.https_guard"
                     | "runtime.fastcgi"
+                    | "runtime.node"
+                    | "runtime.java"
+                    | "runtime.go"
+                    | "runtime.python"
+                    | "runtime.dotnet"
                     | "runtime.extensions"
             ) && capabilities.insert(cap),
             "unsupported or duplicate capability {cap}"
@@ -191,7 +196,12 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
             "database.redis",
             "database.mongo",
             "web.nginx",
-            "runtime.fastcgi"
+            "runtime.fastcgi",
+            "runtime.node",
+            "runtime.java",
+            "runtime.go",
+            "runtime.python",
+            "runtime.dotnet"
         ]
         .into_iter()
         .filter(|cap| target.has(cap))
@@ -256,8 +266,105 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
         "invalid lifecycle or missing corresponding action"
     );
     capabilities::check(target)?;
+    check_install_network(target)?;
     check_database(target)?;
     check_workbench(target)
+}
+
+fn check_install_network(target: &Manifest) -> Result<()> {
+    let install = target
+        .actions
+        .iter()
+        .find(|action| action.id == "install")
+        .context("missing installation form")?;
+    let field = |key: &str| {
+        install
+            .fields
+            .iter()
+            .find(|f| f.key == key)
+            .with_context(|| format!("missing install field {key}"))
+    };
+    let web = target.has("web.nginx");
+    let fastcgi = target.has("runtime.fastcgi");
+    let bind = field("bind")?;
+    ensure!(
+        bind.r#type == "select"
+            && bind.required
+            && !bind.install_only
+            && bind.default == if web { "0.0.0.0" } else { "127.0.0.1" }
+            && bind
+                .options
+                .as_deref()
+                .is_some_and(|opts| opts == ["127.0.0.1", "0.0.0.0"]),
+        "invalid network binding choices or default"
+    );
+    let mut defaults = BTreeSet::new();
+    for port in install
+        .fields
+        .iter()
+        .filter(|f| f.key == "port" || f.key.ends_with("_port"))
+    {
+        ensure!(
+            port.r#type == "text"
+                && port.required
+                && !port.install_only
+                && port.pattern == "[1-9][0-9]{0,4}"
+                && port
+                    .default
+                    .parse::<u16>()
+                    .is_ok_and(|n| n > 0 && defaults.insert(n)),
+            "invalid or overlapping port {}",
+            port.key
+        );
+    }
+    if web {
+        let directory = field("site_dir")?;
+        ensure!(
+            field("http_port")?.default == "80"
+                && field("https_port")?.default == "443"
+                && directory.r#type == "text"
+                && directory.required
+                && directory.install_only
+                && directory.default == "${ARMILORE_ROOT}/sites",
+            "invalid web listener or shared website directory"
+        );
+    } else if fastcgi {
+        let mirror = field("package_mirror")?;
+        let note = field("remark")?;
+        let sources = ["default", "ustc", "tuna", "aliyun", "tencent", "huawei"];
+        ensure!(
+            field("fpm_port")?.default == "9000"
+                && mirror.r#type == "select"
+                && !mirror.required
+                && !mirror.install_only
+                && mirror.default == "default"
+                && mirror
+                    .options
+                    .as_deref()
+                    .is_some_and(|opts| opts == sources)
+                && sources.iter().all(|key| mirror.display.contains_key(*key))
+                && note.r#type == "text"
+                && !note.required
+                && !note.install_only
+                && note.default.is_empty()
+                && note.pattern == ".{0,255}",
+            "invalid FastCGI port, package mirror or note"
+        );
+    } else {
+        field("port")?;
+    }
+    if target.has("database.mongo") {
+        let user = field("root_username")?;
+        ensure!(
+            user.r#type == "text"
+                && user.required
+                && user.install_only
+                && user.default == "root"
+                && user.pattern == "[a-zA-Z_][a-zA-Z0-9_-]{0,63}",
+            "invalid initialization username"
+        );
+    }
+    Ok(())
 }
 
 fn check_database(target: &Manifest) -> Result<()> {
@@ -286,7 +393,11 @@ fn check_database(target: &Manifest) -> Result<()> {
         );
     }
     if sql || target.has("database.redis") || target.has("database.mongo") {
-        let key = if sql { "root_password" } else { "password" };
+        let key = if target.has("database.redis") {
+            "password"
+        } else {
+            "root_password"
+        };
         ensure!(
             target.actions.iter().any(|a| a.id == "install"
                 && a.fields
@@ -338,13 +449,100 @@ fn check_workbench(target: &Manifest) -> Result<()> {
         ensure!(
             wb.fastcgi_socket == format!("{SOCKET_DIR}/php-fpm.sock")
                 && wb.config_path == format!("{INSTANCE}/conf/php.ini")
+                && wb.secondary_config_path == format!("{INSTANCE}/conf/php-fpm.d/www.conf")
+                && wb.global_config_path == format!("{INSTANCE}/conf/php-fpm.conf")
+                && wb.log_path == format!("{INSTANCE}/logs/php-fpm.log")
+                && wb.slow_log_path == format!("{INSTANCE}/logs/slow.log")
                 && wb.tuning == "php",
             "invalid FastCGI socket, configuration or tuning"
         );
+        for directive in [
+            "short_open_tag",
+            "date.timezone",
+            "display_errors",
+            "error_reporting",
+            "memory_limit",
+            "cgi.fix_pathinfo",
+            "expose_php",
+            "default_socket_timeout",
+            "disable_functions",
+            "file_uploads",
+            "upload_max_filesize",
+            "post_max_size",
+            "max_file_uploads",
+            "max_execution_time",
+            "max_input_time",
+        ] {
+            ensure!(
+                wb.tune_fields
+                    .iter()
+                    .any(|field| field.key == directive.replace('.', "_")
+                        && field.format == "ini"
+                        && field.directive == directive
+                        && matches!(field.target.as_str(), "" | "primary")),
+                "missing runtime INI directive {directive}"
+            );
+        }
+        for directive in [
+            "pm",
+            "pm.max_children",
+            "pm.start_servers",
+            "pm.min_spare_servers",
+            "pm.max_spare_servers",
+            "pm.max_requests",
+            "pm.process_idle_timeout",
+            "request_terminate_timeout",
+            "request_slowlog_timeout",
+        ] {
+            ensure!(
+                wb.tune_fields
+                    .iter()
+                    .any(|field| field.key == directive.replace('.', "_")
+                        && field.format == "section_ini"
+                        && field.section == "www"
+                        && field.target == "secondary"
+                        && (field.directive == directive
+                            || (field.directive.is_empty() && field.key == directive))),
+                "missing FastCGI pool directive {directive}"
+            );
+        }
+        // The socket pool is edited directly. TCP directives with the same
+        // names must be routed to a separate file and section.
+        let tcp = wb
+            .tune_overrides
+            .iter()
+            .find(|layer| layer.path == "php-fpm.d/tcp.conf" && layer.section == "tcp")
+            .context("missing FastCGI TCP pool")?;
+        for (key, directive) in [
+            ("tcp_max_children", "pm.max_children"),
+            ("tcp_idle_timeout", "pm.process_idle_timeout"),
+            ("tcp_max_requests", "pm.max_requests"),
+        ] {
+            ensure!(
+                tcp.fields.get(key).is_some_and(|value| value == directive)
+                    && wb.tune_fields.iter().any(|field| field.key == key
+                        && field.format == "section_ini"
+                        && field.section == "tcp"
+                        && field.target == "secondary"
+                        && field.directive == directive),
+                "invalid FastCGI TCP pool setting {key}"
+            );
+        }
     } else {
-        ensure!(wb.fastcgi_socket.is_empty(), "unexpected FastCGI socket");
+        ensure!(
+            wb.fastcgi_socket.is_empty()
+                && wb.global_config_path.is_empty()
+                && wb.slow_log_path.is_empty(),
+            "unexpected FastCGI settings"
+        );
     }
-    for path in [&wb.config_path, &wb.secondary_config_path, &wb.log_path] {
+    for path in [
+        &wb.config_path,
+        &wb.secondary_config_path,
+        &wb.global_config_path,
+        &wb.log_path,
+        &wb.slow_log_path,
+    ] {
         if !path.is_empty() {
             ensure!(
                 valid_path(path)
@@ -466,7 +664,7 @@ fn check_action(action: &Action) -> Result<()> {
             ensure!(action.destructive, "confirmation required");
         }
         "install" | "start" | "test" | "reload" | "logs" | "modules-apply"
-        | "extension-install" => {}
+        | "extension-install" | "extensions-apply" => {}
         _ => anyhow::bail!("unsupported container action"),
     }
     let mut keys = BTreeSet::new();

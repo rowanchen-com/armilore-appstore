@@ -13,7 +13,7 @@ lifecycle:
   rollback: automatic_and_manual
   upgrade_scope: major
 homepage: "https://memcached.org/"
-description: {"zh-CN":"仅向本机开放的内存缓存，禁用 UDP，无密码认证。重启后缓存清空。","en":"Loopback-only cache with UDP disabled and no authentication. Restarting clears all items."}
+description: {"zh-CN":"默认仅向本机开放的内存缓存，禁用 UDP，无密码认证。重启后缓存清空。","en":"Cache bound to loopback by default with UDP disabled and no authentication. Restarting clears all items."}
 capabilities: [container, container.rebuild]
 workbench:
   config_check: test
@@ -38,6 +38,15 @@ actions:
         choices: catalog/versions
         required: true
         install_only: true
+      - key: bind
+        label: {"zh-CN":"监听地址","en":"Bind Address"}
+        type: select
+        options: ["127.0.0.1", "0.0.0.0"]
+        default: "127.0.0.1"
+        required: true
+        display:
+          "127.0.0.1": {"zh-CN":"127.0.0.1（仅本机访问，推荐）","en":"127.0.0.1 (Loopback only — recommended)"}
+          "0.0.0.0": {"zh-CN":"0.0.0.0（无认证，请仅在受限网络中使用）","en":"0.0.0.0 (Unauthenticated, use only on restricted networks)"}
       - key: port
         label: {"zh-CN":"宿主机端口","en":"Host port"}
         type: text
