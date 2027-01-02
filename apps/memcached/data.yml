@@ -15,6 +15,19 @@ lifecycle:
 homepage: "https://memcached.org/"
 description: {"zh-CN":"仅向本机开放的内存缓存，禁用 UDP，无密码认证。重启后缓存清空。","en":"Loopback-only cache with UDP disabled and no authentication. Restarting clears all items."}
 capabilities: [container, container.rebuild]
+workbench:
+  config_check: test
+  tuning: memcached
+  config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/memcached.conf
+  tune_fields:
+    - { key: memory, directive: -m, format: directive }
+    - { key: max_connections, directive: -c, format: directive }
+    - { key: threads, directive: -t, format: directive }
+    - { key: max_item_size, directive: -I, format: directive }
+mounts:
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
+    container: /etc/memcached
+    description: {"zh-CN":"配置目录","en":"Configuration directory"}
 actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
@@ -32,23 +45,34 @@ actions:
         pattern: "[1-9][0-9]{0,4}"
         default: "11211"
       - key: memory
+        install_only: true
         label: {"zh-CN":"内存上限 (MiB)","en":"Memory limit (MiB)"}
         type: text
         required: true
         pattern: "[1-9][0-9]{0,5}"
         default: "256"
       - key: threads
+        install_only: true
         label: {"zh-CN":"工作线程数","en":"Worker threads"}
         type: select
         required: true
         options: ["1", "2", "4", "8", "16"]
         default: "4"
       - key: max_connections
+        install_only: true
         label: {"zh-CN":"最大连接数","en":"Maximum connections"}
         type: select
         required: true
         options: ["256", "512", "1024", "2048", "4096"]
         default: "1024"
+      - key: max_item_size
+        install_only: true
+        label: {"zh-CN":"单项体积上限","en":"Maximum item size"}
+        hint: {"zh-CN":"不得超过缓存内存上限的一半。","en":"Use at most half the cache memory limit."}
+        type: select
+        required: true
+        options: ["512k", "1m", "2m", "4m", "8m", "16m", "32m", "64m", "128m"]
+        default: "1m"
   - id: upgrade
     label: {"zh-CN":"更新镜像","en":"Upgrade Image"}
     destructive: true
@@ -72,6 +96,8 @@ actions:
   - id: stop
     label: {"zh-CN":"停止","en":"Stop"}
     destructive: true
+  - id: test
+    label: {"zh-CN":"检查配置","en":"Check configuration"}
   - id: logs
     label: {"zh-CN":"运行日志","en":"Logs"}
   - id: uninstall

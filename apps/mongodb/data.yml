@@ -17,7 +17,14 @@ description: {"zh-CN":"MongoDB，首次启动时在 admin 库创建 root 账号�
 capabilities: [container, container.rebuild, database.mongo]
 workbench:
   config_check: test
+  tuning: mongodb
   config_path: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/mongod.conf
+  tune_fields:
+    - { key: cache_size_gb, directive: storage.wiredTiger.engineConfig.cacheSizeGB, format: yaml }
+    - { key: max_connections, directive: net.maxIncomingConnections, format: yaml }
+    - { key: profiling_mode, directive: operationProfiling.mode, format: yaml }
+    - { key: slow_op_threshold_ms, directive: operationProfiling.slowOpThresholdMs, format: yaml }
+    - { key: verbosity, directive: systemLog.verbosity, format: yaml }
 mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/data
     container: /data/db
@@ -62,6 +69,40 @@ actions:
         default: auto
         display:
           auto: {"zh-CN":"由 MongoDB 分配","en":"MongoDB default"}
+      - key: max_connections
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"最大连接数（留空由 MongoDB 决定）","en":"Maximum connections (blank for MongoDB default)"}
+        type: text
+        pattern: "[1-9][0-9]{0,5}"
+      - key: profiling_mode
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"数据库性能分析","en":"Database profiler"}
+        type: select
+        required: true
+        options: ["off", slowOp, all]
+        default: "off"
+        display:
+          "off": {"zh-CN":"关闭","en":"Off"}
+          slowOp: {"zh-CN":"仅慢操作","en":"Slow operations only"}
+          all: {"zh-CN":"所有操作（增加负载）","en":"All operations (adds overhead)"}
+      - key: slow_op_threshold_ms
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"慢操作阈值 (ms)","en":"Slow operation threshold (ms)"}
+        type: text
+        required: true
+        pattern: "0|[1-9][0-9]{0,8}"
+        default: "100"
+      - key: verbosity
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"日志详细级别","en":"Log verbosity"}
+        type: select
+        required: true
+        options: ["0", "1", "2", "3", "4", "5"]
+        default: "0"
       - key: password
         install_only: true
         label: {"zh-CN":"初始 root 密码","en":"Initial root password"}

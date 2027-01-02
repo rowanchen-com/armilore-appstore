@@ -11,12 +11,18 @@ groups:
       - key: tcp_keepalive
         label: {"zh-CN":"TCP 保活秒数 (tcp-keepalive)","en":"TCP keepalive (s) (tcp-keepalive)"}
         placeholder: "300"
+      - key: maxclients
+        label: {"zh-CN":"客户端连接上限 (maxclients)","en":"Maximum clients (maxclients)"}
+        placeholder: "10000"
+      - key: hz
+        label: {"zh-CN":"后台任务基础频率 (1–500 Hz)","en":"Background task base frequency (1–500 Hz)"}
+        placeholder: "10"
   - id: memory
     label: {"zh-CN":"内存与持久化","en":"Memory and persistence"}
     fields:
       - key: maxmemory
         label: {"zh-CN":"最大内存 (maxmemory)","en":"Max memory (maxmemory)"}
-        placeholder: "512mb"
+        placeholder: "256mb"
       - key: maxmemory_policy
         label: {"zh-CN":"淘汰策略 (maxmemory-policy)","en":"Eviction policy (maxmemory-policy)"}
         type: select
@@ -39,8 +45,17 @@ groups:
           - {"value":"everysec","label":{"zh-CN":"everysec（每秒，推荐）","en":"everysec (recommended)"}}
           - {"value":"always","label":{"zh-CN":"always（每次写入）","en":"always (every write)"}}
           - {"value":"no","label":{"zh-CN":"no（系统调度）","en":"no (OS scheduling)"}}
+  - id: slowlog
+    label: {"zh-CN":"慢日志","en":"Slow log"}
+    fields:
+      - key: slowlog_log_slower_than
+        label: {"zh-CN":"慢日志阈值（微秒，-1 关闭，0 记录所有命令）","en":"Slow log threshold (µs, -1 disables, 0 logs all commands)"}
+        placeholder: "10000"
+      - key: slowlog_max_len
+        label: {"zh-CN":"慢日志条数上限 (slowlog-max-len)","en":"Maximum slow log entries (slowlog-max-len)"}
+        placeholder: "128"
 preset:
-  values: {"appendfsync":"everysec"}
+  values: {"appendfsync":"everysec","hz":"10","slowlog_log_slower_than":"10000","slowlog_max_len":"128"}
   scenarios:
     - id: "mixed"
       label: {"zh-CN":"混合缓存与存储","en":"Cache and storage"}

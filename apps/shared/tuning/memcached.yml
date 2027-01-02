@@ -1,0 +1,36 @@
+groups:
+  - id: resources
+    label: {"zh-CN":"缓存与连接","en":"Cache and connections"}
+    fields:
+      - key: memory
+        label: {"zh-CN":"缓存内存上限 (MiB)","en":"Cache memory limit (MiB)"}
+        placeholder: "256"
+      - key: max_item_size
+        label: {"zh-CN":"单项体积上限（最多为总内存的一半）","en":"Maximum item size (up to half the cache)"}
+        type: select
+        options:
+          - {value: "512k", label: {"zh-CN":"512 KiB","en":"512 KiB"}}
+          - {value: "1m", label: {"zh-CN":"1 MiB","en":"1 MiB"}}
+          - {value: "2m", label: {"zh-CN":"2 MiB","en":"2 MiB"}}
+          - {value: "4m", label: {"zh-CN":"4 MiB","en":"4 MiB"}}
+          - {value: "8m", label: {"zh-CN":"8 MiB","en":"8 MiB"}}
+          - {value: "16m", label: {"zh-CN":"16 MiB","en":"16 MiB"}}
+          - {value: "32m", label: {"zh-CN":"32 MiB","en":"32 MiB"}}
+          - {value: "64m", label: {"zh-CN":"64 MiB","en":"64 MiB"}}
+          - {value: "128m", label: {"zh-CN":"128 MiB","en":"128 MiB"}}
+      - key: max_connections
+        label: {"zh-CN":"最大连接数（至少为线程数 × 5 + 4）","en":"Maximum connections (minimum 5 × threads + 4)"}
+        placeholder: "1024"
+      - key: threads
+        label: {"zh-CN":"工作线程数","en":"Worker threads"}
+        placeholder: "4"
+preset:
+  values: {"max_item_size":"1m","max_connections":"1024"}
+  tiers:
+    - min_mb: 4096
+      values: {"max_connections":"2048"}
+    - min_mb: 16384
+      values: {"max_connections":"4096"}
+  scale:
+    - {key: memory, factor: 0.35, step: 16, min: 64, max: 999999}
+    - {key: threads, from: cores, min: 1, max: 16}

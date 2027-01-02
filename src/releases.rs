@@ -52,6 +52,35 @@ pub fn validate(root: &Path, manifest: &Manifest) -> Result<()> {
         has_default |= name == manifest.version;
     }
     ensure!(has_default, "missing default release {}", manifest.version);
+    if let Some(extensions) = manifest
+        .workbench
+        .as_ref()
+        .and_then(|w| w.extensions.as_ref())
+    {
+        let series: BTreeSet<_> = versions
+            .iter()
+            .map(|v| format!("{}.{}", v[0], v[1]))
+            .collect();
+        let defaults = &extensions
+            .presets
+            .iter()
+            .find(|p| p.id == "default")
+            .context("missing default extension preset")?
+            .extensions;
+        for ext in &extensions.optional {
+            ensure!(
+                ext.supported_versions.iter().all(|v| series.contains(v)),
+                "{} references an unknown runtime series",
+                ext.name
+            );
+            ensure!(
+                !defaults.contains(&ext.name)
+                    || series.iter().all(|v| ext.supported_versions.contains(v)),
+                "default extension {} must support every offered runtime series",
+                ext.name
+            );
+        }
+    }
     Ok(())
 }
 
@@ -160,6 +189,18 @@ fn validate_compose(dir: &Path, release: &Release, manifest: &Manifest) -> Resul
         );
     }
     if manifest.has("runtime.fastcgi") {
+        if manifest.has("runtime.extensions") {
+            let scan = service
+                .environment
+                .as_ref()
+                .and_then(|env| env["PHP_INI_SCAN_DIR"].as_str());
+            ensure!(
+                scan == Some(
+                    "/usr/local/etc/php/extensions.d:/usr/local/etc/php/extensions-enabled:/usr/local/etc/php/conf.d"
+                ),
+                "expected core, enabled and custom PHP configuration in scan order"
+            );
+        }
         ensure!(
             service.ports.is_none()
                 && service.command
@@ -203,9 +244,19 @@ fn validate_mounts(manifest: &Manifest, volumes: &[String]) -> Result<()> {
         required.insert(SOCKET_DIR.to_owned(), false);
     }
     let mut declared = BTreeMap::new();
+    let mut php_ini = BTreeSet::new();
+    if manifest.has("runtime.extensions") {
+        php_ini.extend(["extensions-enabled", "conf.d"]);
+    }
     for mount in &manifest.mounts {
         let binding = format!("{}:{}", mount.host, mount.container);
-        if let Some(read_only) = required.remove(&mount.host) {
+        if let Some(name) = mount.container.strip_prefix("/usr/local/etc/php/") {
+            ensure!(
+                php_ini.remove(name) && mount.host == format!("{INSTANCE}/conf/{name}"),
+                "invalid PHP scan directory"
+            );
+            declared.insert(binding, Some(true));
+        } else if let Some(read_only) = required.remove(&mount.host) {
             ensure!(
                 mount.host == mount.container,
                 "expected identical bind paths for {}",
@@ -221,6 +272,7 @@ fn validate_mounts(manifest: &Manifest, volumes: &[String]) -> Result<()> {
             declared.insert(binding, None);
         }
     }
+    ensure!(php_ini.is_empty(), "missing PHP scan directory");
     ensure!(
         required.is_empty(),
         "missing required bind mounts: {:?}",

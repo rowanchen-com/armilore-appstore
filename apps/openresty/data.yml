@@ -12,8 +12,8 @@ lifecycle:
   verify: running
   rollback: automatic_and_manual
 homepage: "https://openresty.org/"
-description: {"zh-CN":"推荐的 Web 引擎，内置 LuaJIT、Brotli 和 GeoIP2，支持反向代理与 PHP 网站。","en":"Recommended web server with LuaJIT, Brotli and GeoIP2 for reverse proxies and PHP sites."}
-capabilities: [container, container.rebuild, web.openresty, web.nginx, web.brotli]
+description: {"zh-CN":"支持反向代理与 PHP 网站的 Web 引擎，内置 LuaJIT，可按需启用 Brotli、GeoIP2 等动态模块。","en":"Serve reverse proxies and PHP sites with LuaJIT and optional dynamic modules including Brotli and GeoIP2."}
+capabilities: [container, container.rebuild, web.openresty, web.nginx, web.brotli, web.modules, web.stub_status, web.https_guard]
 workbench:
   config_check: test-reload
   tuning: nginx
@@ -28,6 +28,9 @@ workbench:
     - { key: client_header_buffer_size, format: terminated, section: http }
     - { key: server_names_hash_bucket_size, format: terminated, section: http }
     - { key: server_tokens, format: terminated, section: http }
+    - { key: proxy_connect_timeout, format: terminated, section: http }
+    - { key: proxy_read_timeout, format: terminated, section: http }
+    - { key: proxy_send_timeout, format: terminated, section: http }
     - { key: gzip, format: terminated, section: http }
     - { key: gzip_min_length, format: terminated, section: http }
     - { key: gzip_comp_level, format: terminated, section: http }
@@ -38,6 +41,7 @@ workbench:
     - { key: brotli_min_length, format: terminated, section: http }
     - { key: brotli_comp_level, format: terminated, section: http }
     - { key: brotli_static, format: terminated, section: http }
+    - { key: brotli_types, format: terminated, section: http }
 mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
     container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
@@ -73,6 +77,27 @@ actions:
         type: select
         choices: catalog/versions
         required: true
+      - key: modules
+        label: &module_label {"zh-CN":"动态模块","en":"Dynamic modules"}
+        type: multiselect
+        options: &modules [ngx_brotli, geoip2, rtmp, web_dav, http_substitutions_filter]
+        default: "ngx_brotli,geoip2"
+        install_only: true
+        display: &module_display
+          ngx_brotli: {"zh-CN":"Brotli 压缩与预压缩静态文件","en":"Brotli compression and precompressed files"}
+          geoip2: {"zh-CN":"GeoIP2 地址查询（需提供 MaxMind 数据库）","en":"GeoIP2 lookups with your MaxMind database"}
+          rtmp: {"zh-CN":"RTMP 直播流接收与分发","en":"RTMP streaming"}
+          web_dav: {"zh-CN":"WebDAV 文件属性查询和锁定","en":"WebDAV properties and locking"}
+          http_substitutions_filter: {"zh-CN":"HTTP 响应正文替换（支持正则表达式）","en":"HTTP response text and regular expression replacements"}
+  - id: modules-apply
+    label: {"zh-CN":"应用模块选择","en":"Apply module selection"}
+    fields:
+      - key: modules
+        label: *module_label
+        type: multiselect
+        options: *modules
+        default: ""
+        display: *module_display
   - id: upgrade
     label: {"zh-CN":"更新镜像","en":"Upgrade image"}
     destructive: true

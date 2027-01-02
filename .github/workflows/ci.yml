@@ -21,6 +21,7 @@ jobs:
       - name: Check Rust catalog tooling
         run: |
           cargo fmt --all --check
+          cargo test --locked --bin catalogcheck
           cargo build --locked --bin catalogcheck
 
       - name: Validate package layout, scripts, icons & YAML syntax

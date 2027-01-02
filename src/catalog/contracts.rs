@@ -1,4 +1,6 @@
 //! Application deployment and form contracts.
+mod capabilities;
+
 use super::{FIELD, panel_version};
 use crate::{
     schema::{Action, INSTANCE, InventoryColumn, Labels, Manifest, SOCKET_DIR},
@@ -168,7 +170,11 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
                     | "web.nginx"
                     | "web.openresty"
                     | "web.brotli"
+                    | "web.modules"
+                    | "web.stub_status"
+                    | "web.https_guard"
                     | "runtime.fastcgi"
+                    | "runtime.extensions"
             ) && capabilities.insert(cap),
             "unsupported or duplicate capability {cap}"
         );
@@ -241,6 +247,7 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
             && (ids.contains("rollback") == (lifecycle.rollback == "automatic_and_manual")),
         "invalid lifecycle or missing corresponding action"
     );
+    capabilities::check(target)?;
     check_database(target)?;
     check_workbench(target)
 }
@@ -379,8 +386,13 @@ fn check_workbench(target: &Manifest) -> Result<()> {
                 && !f.directive.contains(char::is_whitespace)
                 && matches!(
                     f.format.as_str(),
-                    "terminated" | "ini" | "section_ini" | "quoted" | "directive"
+                    "terminated" | "ini" | "section_ini" | "quoted" | "directive" | "yaml"
                 )
+                && (f.format != "yaml"
+                    || f.directive.split('.').all(|segment| !segment.is_empty()
+                        && segment
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'_')))
                 && (f.format != "section_ini" || !f.section.trim().is_empty())
                 && (f.format != "terminated" || FIELD.is_match(&f.section))
                 && matches!(f.target.as_str(), "" | "primary" | "secondary")
@@ -441,10 +453,17 @@ fn check_columns(columns: &[InventoryColumn], identifier: &str) -> Result<()> {
 fn check_action(action: &Action) -> Result<()> {
     ensure!(localized(&action.label), "missing localized action label");
     match action.id.as_str() {
-        "upgrade" | "rollback" | "uninstall" | "rebuild" | "stop" | "restart" => {
+        "upgrade"
+        | "rollback"
+        | "uninstall"
+        | "rebuild"
+        | "stop"
+        | "restart"
+        | "extension-uninstall" => {
             ensure!(action.destructive, "confirmation required");
         }
-        "install" | "start" | "test" | "reload" | "logs" => {}
+        "install" | "start" | "test" | "reload" | "logs" | "modules-apply"
+        | "extension-install" => {}
         _ => anyhow::bail!("unsupported container action"),
     }
     let mut keys = BTreeSet::new();
@@ -456,7 +475,10 @@ fn check_action(action: &Action) -> Result<()> {
             f.key
         );
         ensure!(
-            matches!(f.r#type.as_str(), "text" | "password" | "select"),
+            matches!(
+                f.r#type.as_str(),
+                "text" | "password" | "select" | "multiselect"
+            ),
             "invalid field type {}",
             f.r#type
         );
@@ -519,6 +541,10 @@ fn check_action(action: &Action) -> Result<()> {
                 "{}: default fails pattern",
                 f.key
             );
+        }
+        if f.r#type == "multiselect" {
+            capabilities::check_selection(action, f)?;
+            continue;
         }
         ensure!(
             value.is_empty() || options.is_empty() || options.iter().any(|v| v == value),

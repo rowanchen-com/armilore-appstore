@@ -29,6 +29,18 @@ groups:
         options:
           - {"value":"on","label":{"zh-CN":"开启","en":"on"}}
           - {"value":"off","label":{"zh-CN":"关闭","en":"off"}}
+  - id: proxy
+    label: {"zh-CN":"反向代理","en":"Reverse proxy"}
+    fields:
+      - key: proxy_connect_timeout
+        label: {"zh-CN":"连接上游超时 (proxy_connect_timeout)","en":"Connection timeout (proxy_connect_timeout)"}
+        placeholder: "60s"
+      - key: proxy_read_timeout
+        label: {"zh-CN":"读取上游响应超时 (proxy_read_timeout)","en":"Read timeout (proxy_read_timeout)"}
+        placeholder: "60s"
+      - key: proxy_send_timeout
+        label: {"zh-CN":"发送请求到上游超时 (proxy_send_timeout)","en":"Send timeout (proxy_send_timeout)"}
+        placeholder: "60s"
   - id: gzip
     label: {"zh-CN":"Gzip 压缩","en":"Gzip compression"}
     fields:
@@ -57,7 +69,7 @@ groups:
         label: {"zh-CN":"MIME 类型 (gzip_types)","en":"MIME types (gzip_types)"}
         placeholder: "text/plain application/json ..."
 preset:
-  values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6"}
+  values: {"worker_processes":"auto","keepalive_timeout":"60","server_tokens":"off","gzip":"on","gzip_comp_level":"6","proxy_connect_timeout":"60s","proxy_read_timeout":"60s","proxy_send_timeout":"60s"}
   tiers:
     - min_mb: 0
       values: {"worker_connections":"10240","client_max_body_size":"50m"}

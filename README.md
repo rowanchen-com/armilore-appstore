@@ -20,6 +20,10 @@ The project directory is `${ARMILORE_ROOT}/docker/apps/<instance>`. Treat its `.
 
 Before replacing an existing database, export the data with its original tools. Import into a separate supported instance and verify the data before switching clients. A catalog refresh does not convert existing services or migrate database files.
 
+## Instance capabilities
+
+The web engine recipes expose local connection counters and default HTTPS protection. OpenResty also reads its module list from the image. PHP offers version-aware extension presets and persists the enabled modules per instance. Review custom PIE packages before installation. They execute build steps in a derived image on the Docker host. Deploy the matching images first and use a panel that understands these capabilities.
+
 ## Catalog checks
 
 [CI](.github/workflows/ci.yml) validates the Rust schema, checks shell syntax, renders every Compose template and exercises the lifecycle with a Docker stub. A manual run on `main` keeps `store.tar.gz` and its checksum for 14 days. Verify with `sha256sum -c store.tar.gz.sha256` and pass `--appstore /path/to/store.tar.gz` to the panel installer. The archive contains manifests and scripts. Images must be available separately.

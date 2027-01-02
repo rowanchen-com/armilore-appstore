@@ -4,7 +4,7 @@ groups:
     fields:
       - key: max_connections
         label: {"zh-CN":"最大连接数 (max_connections)","en":"Max connections (max_connections)"}
-        placeholder: "200"
+        placeholder: "151"
       - key: max_connect_errors
         label: {"zh-CN":"最大连接错误次数 (max_connect_errors)","en":"Connection error limit (max_connect_errors)"}
       - key: open_files_limit
@@ -31,7 +31,7 @@ groups:
     fields:
       - key: innodb_buffer_pool_size
         label: {"zh-CN":"缓冲池大小 (innodb_buffer_pool_size)","en":"Buffer pool (innodb_buffer_pool_size)"}
-        placeholder: "1G"
+        placeholder: "256M"
       - key: innodb_log_buffer_size
         label: {"zh-CN":"日志缓冲 (innodb_log_buffer_size)","en":"Log buffer (innodb_log_buffer_size)"}
         placeholder: "32M"
@@ -99,5 +99,5 @@ preset:
     - {"key":"innodb_buffer_pool_size","from":"_budget","factor":0.55,"step":128,"min":128,"suffix":"M"}
     - {"key":"max_connections","from":"_budget","divide":12,"step":50,"ceil":true,"min":100,"max":1000}
     - {"key":"thread_cache_size","from":"max_connections","divide":8,"min":8,"max":100}
-    - {"key":"innodb_read_io_threads","from":"cores","divide":2,"min":1}
-    - {"key":"innodb_write_io_threads","from":"cores","divide":2,"min":1}
+    - {"key":"innodb_read_io_threads","from":"cores","divide":2,"min":1,"max":64}
+    - {"key":"innodb_write_io_threads","from":"cores","divide":2,"min":1,"max":64}

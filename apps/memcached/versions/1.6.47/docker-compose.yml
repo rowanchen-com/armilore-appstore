@@ -5,9 +5,20 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${MEMCACHED_PORT:-11211}:11211"
-    command:
-      - memcached
-      - --udp-port=0
-      - --memory-limit=${MEMCACHED_MEMORY:-256}
-      - --threads=${MEMCACHED_THREADS:-4}
-      - --conn-limit=${MEMCACHED_MAX_CONNECTIONS:-1024}
+    volumes:
+      - ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf:/etc/memcached:ro
+    command: ["/bin/bash", "/etc/memcached/launch.sh"]
+    healthcheck:
+      test:
+        - CMD
+        - /bin/bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/11211
+          printf 'version\r\nquit\r\n' >&3
+          read -r reply <&3
+          [[ $$reply == 'VERSION '* ]]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5

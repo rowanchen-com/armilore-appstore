@@ -13,7 +13,7 @@ lifecycle:
   rollback: automatic_and_manual
 homepage: "https://nginx.org/"
 description: {"zh-CN":"官方 Nginx 稳定版与主线版，支持静态网站、反向代理、HTTPS 与 FastCGI。","en":"Serve static sites, reverse proxies, HTTPS and FastCGI with the official stable or mainline Nginx image."}
-capabilities: [container, container.rebuild, web.nginx]
+capabilities: [container, container.rebuild, web.nginx, web.stub_status, web.https_guard]
 workbench:
   config_check: test-reload
   tuning: nginx-basic
@@ -28,6 +28,9 @@ workbench:
     - { key: client_header_buffer_size, format: terminated, section: http }
     - { key: server_names_hash_bucket_size, format: terminated, section: http }
     - { key: server_tokens, format: terminated, section: http }
+    - { key: proxy_connect_timeout, format: terminated, section: http }
+    - { key: proxy_read_timeout, format: terminated, section: http }
+    - { key: proxy_send_timeout, format: terminated, section: http }
     - { key: gzip, format: terminated, section: http }
     - { key: gzip_min_length, format: terminated, section: http }
     - { key: gzip_comp_level, format: terminated, section: http }

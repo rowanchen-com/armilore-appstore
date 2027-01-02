@@ -118,6 +118,7 @@ pub struct Mount {
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Workbench {
+    pub extensions: Option<Extensions>,
     pub fastcgi_socket: String,
     pub config_check: String,
     pub tuning: String,
@@ -127,6 +128,32 @@ pub struct Workbench {
     pub log_path: String,
     pub tune_fields: Vec<TuneField>,
     pub tune_overrides: Vec<TuneOverride>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extensions {
+    pub core: Vec<String>,
+    pub optional: Vec<OptionalExtension>,
+    pub presets: Vec<ExtensionPreset>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OptionalExtension {
+    pub name: String,
+    pub category: String,
+    pub pie: Option<String>,
+    pub supported_versions: Vec<String>,
+    pub description: Labels,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionPreset {
+    pub id: String,
+    pub label: Labels,
+    pub extensions: Vec<String>,
 }
 
 #[derive(Deserialize)]

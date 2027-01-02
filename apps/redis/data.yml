@@ -24,6 +24,10 @@ workbench:
     - { key: databases, format: directive }
     - { key: timeout, format: directive }
     - { key: tcp_keepalive, directive: tcp-keepalive, format: directive }
+    - { key: maxclients, format: directive }
+    - { key: slowlog_log_slower_than, directive: slowlog-log-slower-than, format: directive }
+    - { key: slowlog_max_len, directive: slowlog-max-len, format: directive }
+    - { key: hz, format: directive }
     - { key: appendonly, format: directive }
     - { key: appendfsync, format: directive }
 mounts:
@@ -70,13 +74,14 @@ actions:
         label: {"zh-CN":"内存满时","en":"When memory is full"}
         type: select
         required: true
-        options: [noeviction, volatile-lru, allkeys-lru, allkeys-lfu]
+        options: [noeviction, volatile-lru, allkeys-lru, allkeys-lfu, volatile-ttl]
         default: noeviction
         display:
           noeviction: {"zh-CN":"拒绝新增数据","en":"Reject new writes"}
           volatile-lru: {"zh-CN":"只淘汰设置了过期时间的旧键","en":"Evict least recently used keys with a TTL"}
           allkeys-lru: {"zh-CN":"淘汰最近最少使用的键","en":"Evict least recently used keys"}
           allkeys-lfu: {"zh-CN":"淘汰使用频率最低的键","en":"Evict least frequently used keys"}
+          volatile-ttl: {"zh-CN":"优先淘汰即将过期的键","en":"Evict keys closest to expiration"}
       - key: persistence
         install_only: true
         label: {"zh-CN":"数据保存方式","en":"Persistence"}
@@ -87,6 +92,38 @@ actions:
         display:
           aof: {"zh-CN":"每秒写入并定期保存快照","en":"AOF every second + RDB"}
           rdb: {"zh-CN":"仅定期保存快照","en":"RDB snapshots only"}
+      - key: maxclients
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"客户端连接上限","en":"Maximum clients"}
+        type: text
+        pattern: "[1-9][0-9]{0,5}"
+        required: true
+        default: "10000"
+      - key: slowlog_log_slower_than
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"慢日志阈值（微秒，-1 关闭）","en":"Slow log threshold (µs, -1 disables)"}
+        type: text
+        pattern: "-1|0|[1-9][0-9]{0,9}"
+        required: true
+        default: "10000"
+      - key: slowlog_max_len
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"慢日志条数上限","en":"Maximum slow log entries"}
+        type: text
+        pattern: "0|[1-9][0-9]{0,5}"
+        required: true
+        default: "128"
+      - key: hz
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"后台任务基础频率 (1–500 Hz)","en":"Background task base frequency (1–500 Hz)"}
+        type: text
+        pattern: "[1-9][0-9]?|[1-4][0-9]{2}|500"
+        required: true
+        default: "10"
       - key: password
         install_only: true
         label: {"zh-CN":"访问密码","en":"Access password"}

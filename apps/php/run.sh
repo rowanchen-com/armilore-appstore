@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 source ../shared/scripts/common.sh
 source ../shared/scripts/container.sh
+source ./scripts/extensions.sh
+source ./scripts/pie.sh
 
 ARMILORE_TAG_SUFFIX=-fpm
 
@@ -56,13 +58,45 @@ security.limit_extensions = .php
 EOF
 }
 
+php_check_config() {
+    local cid="$1" config="$ARMILORE_DOCKER_APPS_DIR/${ARMILORE_INSTANCE_NAME:?}/conf/php-fpm.conf"
+    [[ $cid == "$(compose_container_id)" ]] || return 1
+    docker exec "$cid" php-fpm -y "$config" -t
+}
+
+php_reload() {
+    local cid="$1" operation="${2:-}" name="${3:-}"
+    [[ $cid == "$(compose_container_id)" ]] || return 1
+    # A CLI probe alone cannot establish that the FPM master adopted a hot
+    # switch. Where procfs is visible, wait for the requested shared object.
+    docker exec "$cid" sh -euc '
+        kill -USR2 1
+        [ -n "$2" ] && grep -Fq /php-fpm /proc/1/maps 2>/dev/null || exit 0
+        tries=0
+        while [ "$tries" -lt 100 ]; do
+            if grep -Fq /php-fpm /proc/1/maps; then
+                if grep -Fq "/$2.so" /proc/1/maps; then
+                    [ "$1" != extension-install ] || exit 0
+                else
+                    [ "$1" != extension-uninstall ] || exit 0
+                fi
+            fi
+            tries=$((tries+1))
+            sleep 0.1
+        done
+        echo "PHP-FPM did not apply the switch for $2" >&2
+        exit 1
+    ' sh "$operation" "$name"
+}
+
 case "$1" in
     test|reload)
         cid="$(compose_container_id)"
-        config="$ARMILORE_DOCKER_APPS_DIR/${ARMILORE_INSTANCE_NAME:?}/conf/php-fpm.conf"
-        docker exec "$cid" php-fpm -y "$config" -t
+        php_check_config "$cid"
         if [[ $1 == reload ]]; then
-            docker exec "$cid" sh -c 'kill -USR2 1'
+            php_reload "$cid"
         fi ;;
+    extensions-list) php_inventory list "$(compose_container_id)" ;;
+    extension-install|extension-uninstall) php_change_extension "$1" ;;
     *) container_compose_app "$1" php "conf,logs" ;;
 esac

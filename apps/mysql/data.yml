@@ -116,6 +116,22 @@ actions:
         required: true
         options: [128M, 256M, 512M, 1G, 2G, 4G]
         default: 256M
+      - key: max_connections
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"最大连接数（1–100000）","en":"Maximum connections (1–100000)"}
+        type: text
+        pattern: "[1-9][0-9]{0,4}|100000"
+        required: true
+        default: "151"
+      - key: max_allowed_packet
+        install_only: true
+        advanced: true
+        label: {"zh-CN":"最大数据包","en":"Maximum packet size"}
+        type: select
+        options: ["16M", "32M", "64M", "128M", "256M"]
+        required: true
+        default: "64M"
       - key: root_password
         install_only: true
         label: {"zh-CN":"初始 root 密码","en":"Initial root password"}

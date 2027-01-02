@@ -13,8 +13,157 @@ lifecycle:
   rollback: automatic_and_manual
 homepage: "https://www.php.net/"
 description: {"zh-CN":"PHP-FPM 预装常用扩展、Composer 和 PIE。各版本独立运行，通过 Unix 套接字接入网站。","en":"Run PHP-FPM versions side by side over Unix sockets. Includes common extensions, Composer and PIE."}
-capabilities: [container, container.rebuild, runtime.fastcgi]
+capabilities: [container, container.rebuild, runtime.fastcgi, runtime.extensions]
 workbench:
+  extensions:
+    core: [opcache, pdo_mysql, mysqli, pdo_pgsql, mbstring, gd, zip, intl, bcmath, exif]
+    optional:
+      - name: sockets
+        category: network
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"创建和管理网络套接字","en":"Create and manage network sockets"}
+      - name: soap
+        category: network
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"调用和提供 SOAP Web 服务","en":"Call and serve SOAP web services"}
+      - name: xsl
+        category: data
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"使用 XSLT 转换 XML 文档","en":"Transform XML documents with XSLT"}
+      - name: calendar
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"在不同历法间转换日期","en":"Convert dates between calendars"}
+      - name: gettext
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"从消息目录读取本地化译文","en":"Read translations from message catalogs"}
+      - name: pcntl
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"管理命令行任务的进程和信号","en":"Manage processes and signals for CLI workers"}
+      - name: gmp
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"执行任意精度整数运算","en":"Calculate with arbitrary precision integers"}
+      - name: shmop
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"读写共享内存块","en":"Read and write shared memory blocks"}
+      - name: sysvmsg
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"通过 System V 消息队列通信","en":"Exchange messages via System V queues"}
+      - name: sysvsem
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"通过 System V 信号量协调进程","en":"Coordinate processes with System V semaphores"}
+      - name: sysvshm
+        category: system
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"在 System V 共享内存中保存变量","en":"Store variables in System V shared memory"}
+      - name: ldap
+        category: network
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"查询和维护 LDAP 目录","en":"Query and manage LDAP directories"}
+      - name: pgsql
+        category: database
+        pie: null
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"使用 PostgreSQL 原生接口","en":"Access PostgreSQL through its native API"}
+      - name: redis
+        category: cache
+        pie: phpredis/phpredis
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"连接 Redis 读写缓存和会话","en":"Use Redis for caching and session storage"}
+      - name: imagick
+        category: media
+        pie: imagick/imagick
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"使用 ImageMagick 处理图像","en":"Process images with ImageMagick"}
+      - name: memcached
+        category: cache
+        pie: php-memcached/php-memcached
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"连接 Memcached 分布式缓存","en":"Connect to distributed Memcached caches"}
+      - name: apcu
+        category: cache
+        pie: apcu/apcu
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"在本机共享内存中缓存应用数据","en":"Cache application data in local shared memory"}
+      - name: igbinary
+        category: data
+        pie: igbinary/igbinary
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"将 PHP 数据序列化为紧凑二进制格式","en":"Serialize PHP values into a compact binary format"}
+      - name: msgpack
+        category: data
+        pie: msgpack/msgpack-php
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"编解码 MessagePack 数据","en":"Encode and decode MessagePack data"}
+      - name: zstd
+        category: compression
+        pie: kjdev/zstd
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"使用 Zstandard 压缩和解压数据","en":"Compress and decompress data using Zstandard"}
+      - name: yaml
+        category: data
+        pie: pecl/yaml
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"使用 LibYAML 读写 YAML 文档","en":"Read and write YAML documents with LibYAML"}
+      - name: mongodb
+        category: database
+        pie: mongodb/mongodb-extension
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"通过原生驱动连接 MongoDB","en":"Connect to MongoDB with the native driver"}
+      - name: amqp
+        category: network
+        pie: php-amqp/php-amqp
+        supported_versions: ["8.4", "8.5", "8.6"]
+        description: {"zh-CN":"通过 AMQP 收发 RabbitMQ 消息","en":"Exchange RabbitMQ messages over AMQP"}
+      - name: swoole
+        category: async
+        pie: swoole/swoole
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"为命令行服务提供协程和异步网络支持","en":"Use coroutines and asynchronous networking in CLI services"}
+      - name: xdebug
+        category: debug
+        pie: xdebug/xdebug
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"调试程序并分析代码执行情况","en":"Debug and profile application code"}
+      - name: xlswriter
+        category: media
+        pie: viest/xlswriter
+        supported_versions: ["8.4", "8.5"]
+        description: {"zh-CN":"读写 Excel 工作簿","en":"Read and write Excel workbooks"}
+    presets:
+      - id: default
+        label: {"zh-CN":"默认","en":"Default"}
+        extensions: [sockets, soap, xsl, calendar, gettext, redis, imagick]
+      - id: wordpress
+        label: {"zh-CN":"WordPress","en":"WordPress"}
+        extensions: [redis, imagick, apcu]
+      - id: laravel
+        label: {"zh-CN":"Laravel","en":"Laravel"}
+        extensions: [redis, pcntl, sockets, apcu]
+      - id: flarum
+        label: {"zh-CN":"Flarum","en":"Flarum"}
+        extensions: [redis, imagick, sockets]
+      - id: dev
+        label: {"zh-CN":"开发调试","en":"Development"}
+        extensions: [sockets, pcntl, redis, xdebug]
   config_check: test-reload
   tuning: php
   fastcgi_socket: ${ARMILORE_ROOT}/docker/run/php/${ARMILORE_INSTANCE_NAME}/php-fpm.sock
@@ -55,6 +204,12 @@ mounts:
   - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
     container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf
     description: {"zh-CN":"实例配置","en":"Instance configuration"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/extensions-enabled
+    container: /usr/local/etc/php/extensions-enabled
+    description: {"zh-CN":"实例启用的预编译扩展","en":"Enabled prebuilt extensions"}
+  - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/conf/conf.d
+    container: /usr/local/etc/php/conf.d
+    description: {"zh-CN":"附加 PHP 配置","en":"Additional PHP configuration"}
   - host: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
     container: ${ARMILORE_ROOT}/docker/apps/${ARMILORE_INSTANCE_NAME}/logs
     description: {"zh-CN":"实例日志","en":"Instance logs"}
@@ -74,6 +229,25 @@ actions:
         type: select
         choices: catalog/versions
         required: true
+      - key: extensions
+        label: {"zh-CN":"可选扩展","en":"Optional extensions"}
+        type: multiselect
+        install_only: true
+        options: [sockets, soap, xsl, calendar, gettext, pcntl, gmp, shmop, sysvmsg, sysvsem, sysvshm, ldap, pgsql, redis, imagick, memcached, apcu, igbinary, msgpack, zstd, yaml, mongodb, amqp, swoole, xdebug, xlswriter]
+        default: "sockets,soap,xsl,calendar,gettext,redis,imagick"
+  - id: extension-install
+    label: {"zh-CN":"安装扩展","en":"Install extension"}
+    fields:
+      - &extension
+        key: extension
+        label: {"zh-CN":"扩展名或 PIE 包名","en":"Extension name or PIE package"}
+        type: text
+        required: true
+  - id: extension-uninstall
+    label: {"zh-CN":"卸载扩展","en":"Uninstall extension"}
+    destructive: true
+    fields:
+      - *extension
   - id: upgrade
     label: {"zh-CN":"更新镜像","en":"Upgrade image"}
     destructive: true

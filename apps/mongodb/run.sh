@@ -6,16 +6,25 @@ source ../shared/scripts/container.sh
 
 write_env() {
     local bind port password cache="${ARG_CACHE_SIZE_GB:-auto}"
+    local connections="${ARG_MAX_CONNECTIONS:-}" mode="${ARG_PROFILING_MODE:-off}"
+    local threshold="${ARG_SLOW_OP_THRESHOLD_MS:-100}" verbosity="${ARG_VERBOSITY:-0}"
     bind="$(compose_bind_host)"
     port="$(compose_port 27017)"
     password="$(compose_password)"
     case "$cache" in auto|0.25|0.5|1|2|4|8|16) ;; *) return 2 ;; esac
+    [[ -z $connections || $connections =~ ^[1-9][0-9]{0,5}$ ]] || return 2
+    [[ $mode =~ ^(off|slowOp|all)$ && $threshold =~ ^(0|[1-9][0-9]{0,8})$ && $verbosity =~ ^[0-5]$ ]] || return 2
 
     {
         printf 'storage:\n  dbPath: /data/db\n'
         if [[ $cache != auto ]]; then
             printf '  wiredTiger:\n    engineConfig:\n      cacheSizeGB: %s\n' "$cache"
         fi
+        if [[ -n $connections ]]; then
+            printf 'net:\n  maxIncomingConnections: %s\n' "$connections"
+        fi
+        printf 'operationProfiling:\n  mode: "%s"\n  slowOpThresholdMs: %s\n' "$mode" "$threshold"
+        printf 'systemLog:\n  verbosity: %s\n' "$verbosity"
     } | compose_config "$dir/conf/mongod.conf"
     cat > "$1" <<EOF
 APP_IMAGE_TAG=${ARG_TAG:?Missing image tag}

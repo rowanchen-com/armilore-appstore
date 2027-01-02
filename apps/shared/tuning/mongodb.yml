@@ -1,0 +1,44 @@
+groups:
+  - id: resources
+    label: {"zh-CN":"存储与连接","en":"Storage and connections"}
+    fields:
+      - key: cache_size_gb
+        label: {"zh-CN":"WiredTiger 缓存 (GiB，留空自动分配)","en":"WiredTiger cache (GiB, blank for automatic)"}
+        placeholder: "0.5"
+      - key: max_connections
+        label: {"zh-CN":"最大连接数（留空使用默认值）","en":"Maximum connections (blank for default)"}
+        placeholder: "1000"
+  - id: diagnostics
+    label: {"zh-CN":"性能分析与日志","en":"Profiling and logs"}
+    fields:
+      - key: profiling_mode
+        label: {"zh-CN":"数据库性能分析","en":"Database profiler"}
+        type: select
+        options:
+          - {value: "off", label: {"zh-CN":"关闭","en":"Off"}}
+          - {value: slowOp, label: {"zh-CN":"仅慢操作","en":"Slow operations only"}}
+          - {value: all, label: {"zh-CN":"所有操作（增加负载）","en":"All operations (adds overhead)"}}
+      - key: slow_op_threshold_ms
+        label: {"zh-CN":"慢操作阈值 (ms)","en":"Slow operation threshold (ms)"}
+        placeholder: "100"
+      - key: verbosity
+        label: {"zh-CN":"日志详细级别","en":"Log verbosity"}
+        type: select
+        options:
+          - {value: "0", label: {"zh-CN":"0（常规）","en":"0 (normal)"}}
+          - {value: "1", label: {"zh-CN":"1","en":"1"}}
+          - {value: "2", label: {"zh-CN":"2","en":"2"}}
+          - {value: "3", label: {"zh-CN":"3","en":"3"}}
+          - {value: "4", label: {"zh-CN":"4","en":"4"}}
+          - {value: "5", label: {"zh-CN":"5（最详细）","en":"5 (most verbose)"}}
+preset:
+  values: {"slow_op_threshold_ms":"100","verbosity":"0"}
+  scenarios:
+    - id: production
+      label: {"zh-CN":"常规运行","en":"Normal operation"}
+      values: {"profiling_mode":"off"}
+    - id: slow
+      label: {"zh-CN":"诊断慢操作","en":"Diagnose slow operations"}
+      values: {"profiling_mode":"slowOp"}
+  scale:
+    - {key: cache_size_gb, divide: 4096, step: 0.25, min: 0.25, max: 64}

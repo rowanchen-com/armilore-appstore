@@ -80,6 +80,16 @@ _write_compose_override() {
     chmod 600 "$override_file"
 }
 
+# An image pin can be the only property in a generated override. Keep the
+# service a valid mapping when removing the pin for an upgrade or a rebuild.
+_clear_compose_image() {
+    local dest="$1" name="$2"
+    sed -i '/^    image: /d' "$dest" || return 1
+    if ! grep -Eq '^    [a-z_]+:' "$dest"; then
+        printf '    container_name: %s\n' "$name" >> "$dest"
+    fi
+}
+
 # Only touch the panel-generated override, never the user's Compose template.
 # A local alias preserves .Config.Image's tag for detection and leaves the
 # registry tag used by other projects untouched.
@@ -89,7 +99,8 @@ _pin_compose_image() {
     local ref="armilore-restore/${image_id#sha256:}:$image_tag"
     docker image tag "$image_id" "$ref" || return 1
     if [[ -f $dest ]]; then
-        sed -i '\|^    image: armilore-restore/|d' "$dest" || return 1
+        # A generated local layer may already override the service image.
+        sed -i '/^    image: /d' "$dest" || return 1
     else
         printf 'services:\n  %s:\n' "$service" > "$dest" || return 1
     fi
@@ -249,7 +260,7 @@ _compose_action() (
                 echo 'Missing or empty Compose file' >&2
                 exit 1
             fi
-            local created=0 changing=0 backed_compose=0 preserve=0
+            local created=0 changing=0 backed_compose=0 preserve=0 record_history=1
             local candidate=(docker compose -p "$project" --project-directory "$dir" -f "$file")
             local old_tag='' original_id='' owner='' previous_id='' wanted='' old_state=''
             cleanup() {
@@ -257,6 +268,10 @@ _compose_action() (
                 trap - EXIT
                 trap '' TERM INT
                 set +e
+                # Restore application configuration before restarting the old image.
+                if declare -F finish_deploy >/dev/null; then
+                    finish_deploy "$code" || echo '[warning] application configuration cleanup failed' >&2
+                fi
                 if (( code != 0 && changing )); then
                     echo '[rollback] started'
                     if [[ $action == install || $missing == 1 ]]; then
@@ -428,7 +443,10 @@ _compose_action() (
                         rm -f "$override_next"
                     fi
                 elif [[ -f $override ]]; then
-                    sed '\|^    image: armilore-restore/|d' "$override" > "$override_next"
+                    # The new release supplies the base image. A deployment hook
+                    # may replace it with a new local layer after the pull.
+                    cp -p "$override" "$override_next"
+                    _clear_compose_image "$override_next" "$cname"
                 fi
             fi
 
@@ -461,7 +479,7 @@ _compose_action() (
                     exit 1
                 fi
                 if [[ $(docker image inspect --format '{{.Id}}' "$original" 2>/dev/null || true) == "$previous_id" ]]; then
-                    if [[ -f $override_next ]]; then sed -i '\|^    image: armilore-restore/|d' "$override_next"; fi
+                    if [[ -f $override_next ]]; then _clear_compose_image "$override_next" "$cname"; fi
                 else
                     _pin_compose_image "$override_next" "$service_name" "$previous_id" "$wanted$suffix"
                 fi
@@ -480,6 +498,9 @@ _compose_action() (
                 fi
             fi
             if [[ -f $override_next ]]; then
+                if [[ $action == rebuild && $pull_flag == 1 ]]; then
+                    _clear_compose_image "$override_next" "$cname"
+                fi
                 candidate+=(-f "$override_next")
             fi
             candidate+=(--env-file "$next")
@@ -492,6 +513,10 @@ _compose_action() (
             fi
             if [[ $action == install ]] && declare -F prepare_install >/dev/null; then
                 prepare_install
+            fi
+            if declare -F prepare_deploy >/dev/null; then
+                prepare_deploy
+                "${candidate[@]}" config -q
             fi
             if [[ $action == rebuild ]]; then
                 _check_rebuild_target "$current_name" "$project" "$reviewed" || { echo 'Deployment changed during preparation' >&2; exit 1; }
@@ -545,6 +570,9 @@ _compose_action() (
                 [[ $state == created || $state == exited ]] || { echo '[verify] container did not stay stopped' >&2; exit 1; }
                 echo '[verify] stopped'
             else
+                if declare -F verify_deploy >/dev/null; then
+                    verify_deploy
+                fi
                 echo '[verify] running'
             fi
             # Do not interrupt the sequence of local renames once verification
@@ -564,7 +592,7 @@ _compose_action() (
             if [[ $action != rebuild ]]; then mv "$next" "$dir/.env"; fi
             # A local rebuild or a pull that returned the same image must not
             # overwrite the previous deployment with an identical copy.
-            if [[ -n $snapshot && $missing == 0 && ( $action != rebuild || $observed_id != "$old_image_id" ) ]]; then
+            if [[ -n $snapshot && $missing == 0 && $record_history == 1 && ( $action != rebuild || $observed_id != "$old_image_id" ) ]]; then
                 if [[ -d $last ]]; then
                     old_snapshot="$(mktemp -d "$dir/.armilore-replaced-XXXXXXXX")"
                     rmdir "$old_snapshot"
@@ -589,7 +617,7 @@ _compose_action() (
             fi
             echo '[progress] 100' ;;
         start)
-            if [[ -f $override ]] && grep -q '^    image: armilore-restore/' "$override"; then
+            if [[ -f $override ]] && grep -q '^    image: ' "$override"; then
                 "${compose[@]}" up -d --wait --pull never
             else
                 "${compose[@]}" up -d --wait

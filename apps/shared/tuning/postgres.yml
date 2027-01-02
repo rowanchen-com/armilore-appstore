@@ -4,10 +4,10 @@ groups:
     fields:
       - key: max_connections
         label: {"zh-CN":"最大连接数 (max_connections)","en":"Max connections (max_connections)"}
-        placeholder: "200"
+        placeholder: "100"
       - key: shared_buffers
         label: {"zh-CN":"共享缓冲区 (shared_buffers)","en":"Shared buffers (shared_buffers)"}
-        placeholder: "1GB"
+        placeholder: "128MB"
       - key: effective_cache_size
         label: {"zh-CN":"有效缓存估算 (effective_cache_size)","en":"Cache estimate (effective_cache_size)"}
         placeholder: "3GB"
