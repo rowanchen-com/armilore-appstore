@@ -213,6 +213,28 @@ mod tests {
     }
 
     #[test]
+    fn runtime_updates_require_a_same_series_rebuild() {
+        let mut runtime = package("php");
+        super::super::check_manifest(&runtime, None).unwrap();
+        assert_eq!(runtime.lifecycle.upgrade_scope, "series");
+        assert!(runtime.actions.iter().any(|action| action.id == "rebuild"));
+        assert!(!runtime.actions.iter().any(|action| action.id == "upgrade"));
+        runtime.lifecycle.upgrade_scope = "major".into();
+        assert!(super::super::check_manifest(&runtime, None).is_err());
+        let engine = package("openresty");
+        assert_eq!(engine.lifecycle.upgrade_scope, "major");
+        runtime.lifecycle.upgrade_scope = "series".into();
+        runtime.actions.push(
+            engine
+                .actions
+                .into_iter()
+                .find(|action| action.id == "upgrade")
+                .unwrap(),
+        );
+        assert!(super::super::check_manifest(&runtime, None).is_err());
+    }
+
+    #[test]
     fn runtime_inventory_includes_all_builtin_templates() {
         let catalog = package("php").workbench.unwrap().extensions.unwrap();
         let ids: Vec<_> = catalog.presets.iter().map(|p| p.id.as_str()).collect();

@@ -166,8 +166,15 @@ container_compose_app() {
 
 _compose_action() (
     local action="$1" id="$2" mounts_csv="$3" service_name="${4:-$2}"
+    # A reviewed release rebuild stages the new recipe, but must still
+    # validate the original deployment and force a new container.
+    local release_rebuild=0
+    if [[ $action == rebuild && ${ARMILORE_REBUILD_RELEASE:-0} == 1 ]]; then
+        [[ ${ARMILORE_PULL_IMAGE:-0} == 1 && ${ARG_TAG:?} == "${ARMILORE_APP_VERSION:?}" ]] || exit 2
+        release_rebuild=1
+    fi
     local template=''
-    if [[ $action == install || ( $action == upgrade && ${ARMILORE_REFRESH_TEMPLATE:-0} == 1 ) ]]; then
+    if [[ $action == install || ( ( $action == upgrade || $release_rebuild == 1 ) && ${ARMILORE_REFRESH_TEMPLATE:-0} == 1 ) ]]; then
         # The panel selects a catalog directory separately from the image tag.
         local release="${ARMILORE_APP_VERSION:?Missing catalog version}"
         [[ $release =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || { echo 'Invalid catalog version' >&2; exit 2; }
@@ -398,7 +405,7 @@ _compose_action() (
                 fi
                 write_env "$next"
                 _write_compose_override "$override_next" "$service_name"
-            elif [[ $action == rebuild ]]; then
+            elif [[ $action == rebuild && $release_rebuild == 0 ]]; then
                 cp -p "$snapshot/.env" "$next"
                 if [[ -f $snapshot/docker-compose.override.yml ]]; then
                     cp -p "$snapshot/docker-compose.override.yml" "$override_next"
@@ -459,8 +466,12 @@ _compose_action() (
             fi
             wanted="$(sed -n 's/^APP_IMAGE_TAG=//p' "$next")"
             [[ $wanted =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]] || { echo "Missing or invalid image tag" >&2; exit 1; }
-            if [[ $action == rebuild && $wanted != "${ARMILORE_REBUILD_TAG:?}" ]]; then
+            if [[ $action == rebuild && $(sed -n 's/^APP_IMAGE_TAG=//p' "$snapshot/.env") != "${ARMILORE_REBUILD_TAG:?}" ]]; then
                 echo 'The deployment tag changed. Review the rebuild again.' >&2
+                exit 1
+            fi
+            if (( release_rebuild )) && [[ $wanted != "$ARG_TAG" || $missing == 1 ]]; then
+                echo 'Expected a deployed instance and a reviewed release' >&2
                 exit 1
             fi
             local keep_id=''
@@ -523,6 +534,10 @@ _compose_action() (
             if [[ $action == rebuild ]]; then
                 _check_rebuild_target "$current_name" "$project" "$reviewed" || { echo 'Deployment changed during preparation' >&2; exit 1; }
                 for item in .env docker-compose.yml docker-compose.override.yml; do
+                    if [[ $item == docker-compose.yml && -n $template ]]; then
+                        cmp -s -- "$file" "$template" || { echo 'Deployment template changed during preparation' >&2; exit 1; }
+                        continue
+                    fi
                     if [[ -e $dir/$item || -e $snapshot/$item ]]; then
                         cmp -s -- "$dir/$item" "$snapshot/$item" || { echo "Deployment file changed during preparation: $item" >&2; exit 1; }
                     fi
@@ -580,8 +595,8 @@ _compose_action() (
             # Do not interrupt the sequence of local renames once verification
             # has succeeded. Normal write failures still enter the EXIT trap.
             trap '' TERM INT
-            if [[ $action == rebuild ]]; then
-                # Neither the active .env nor the base YAML changes on rebuild.
+            if [[ $action == rebuild && $release_rebuild == 0 ]]; then
+                # Same-release rebuilds keep the active .env and base YAML.
                 # Only an image pin can require a new override.
                 if [[ -f $override_next ]] && ! cmp -s -- "$override_next" "$snapshot/docker-compose.override.yml"; then
                     mv "$override_next" "$override"
@@ -591,10 +606,10 @@ _compose_action() (
             elif [[ $action == install || $action == reconfigure || $action == rollback ]]; then
                 rm -f "$override"
             fi
-            if [[ $action != rebuild ]]; then mv "$next" "$dir/.env"; fi
+            if [[ $action != rebuild || $release_rebuild == 1 ]]; then mv "$next" "$dir/.env"; fi
             # A local rebuild or a pull that returned the same image must not
             # overwrite the previous deployment with an identical copy.
-            if [[ -n $snapshot && $missing == 0 && $record_history == 1 && ( $action != rebuild || $observed_id != "$old_image_id" ) ]]; then
+            if [[ -n $snapshot && $missing == 0 && $record_history == 1 && ( $action != rebuild || $release_rebuild == 1 || $observed_id != "$old_image_id" ) ]]; then
                 if [[ -d $last ]]; then
                     old_snapshot="$(mktemp -d "$dir/.armilore-replaced-XXXXXXXX")"
                     rmdir "$old_snapshot"

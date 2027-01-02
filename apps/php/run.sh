@@ -90,6 +90,7 @@ php_reload() {
 }
 
 case "$1" in
+    upgrade) echo 'Use a reviewed rebuild for a patch release, or install a parallel runtime.' >&2; exit 2 ;;
     test|reload)
         cid="$(compose_container_id)"
         php_check_config "$cid"

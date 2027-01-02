@@ -11,6 +11,7 @@ compatibility:
 lifecycle:
   verify: running
   rollback: automatic_and_manual
+  upgrade_scope: major
 homepage: "https://openresty.org/"
 description: {"zh-CN":"支持反向代理与 PHP 网站的 Web 引擎，内置 LuaJIT，可按需启用 Brotli、GeoIP2 等动态模块。","en":"Serve reverse proxies and PHP sites with LuaJIT and optional dynamic modules including Brotli and GeoIP2."}
 capabilities: [container, container.rebuild, web.openresty, web.nginx, web.brotli, web.modules, web.stub_status, web.https_guard]

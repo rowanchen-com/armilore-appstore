@@ -86,7 +86,7 @@ php_initial_selection() {
     local defaults=sockets,soap,xsl,calendar,gettext,pcntl,shmop,sysvsem,redis,imagick
     # Preserve the old image defaults on the first upgrade to a managed catalog.
     # An explicitly empty selection always requests just the locked core.
-    if [[ $action == upgrade ]]; then defaults=sockets,soap,xsl,calendar,gettext,redis,imagick; fi
+    if (( release_rebuild )); then defaults=sockets,soap,xsl,calendar,gettext,redis,imagick; fi
     selection="$(php_inventory select "$base" "${ARG_EXTENSIONS-$defaults}")"
     mkdir -m 0755 "$php_stage/new"
     while IFS=' ' read -r kind name; do
@@ -144,7 +144,7 @@ php_prepare_layer() {
             cp -p "$snapshot/docker-compose.override.yml" "$override_next"
         fi
         php_packages="$php_requested_packages"
-    elif [[ $action == install || ( $action == upgrade && ! -d $enabled ) ]]; then
+    elif [[ $action == install || ( $release_rebuild == 1 && ! -d $enabled ) ]]; then
         active="$("${candidate[@]}" config --images)"
         [[ -n $active && $active != *$'\n'* ]] || return 1
         php_initial_selection "$active"
@@ -154,7 +154,7 @@ php_prepare_layer() {
         php_packages="$(sed -n 's/^ARMILORE_PIE_PACKAGES=//p' "$next")"
     fi
     [[ -d $enabled ]] || { echo 'Missing extension configuration' >&2; return 1; }
-    if [[ $action == reconfigure || $action == install || $action == upgrade ]]; then
+    if [[ $action == reconfigure || $action == install || $release_rebuild == 1 ]]; then
         sed -i '/^ARMILORE_PIE_PACKAGES=/d' "$next"
         printf 'ARMILORE_PIE_PACKAGES=%s\n' "$php_packages" >> "$next"
     fi

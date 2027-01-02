@@ -228,6 +228,14 @@ pub(super) fn check_manifest(target: &Manifest, panel: Option<&Version>) -> Resu
         );
     }
     let lifecycle = &target.lifecycle;
+    if target.has("runtime.fastcgi") {
+        ensure!(
+            lifecycle.upgrade_scope == "series"
+                && target.has("container.rebuild")
+                && !ids.contains("upgrade"),
+            "FastCGI releases require reviewed, same-series rebuilds"
+        );
+    }
     if target.has("container.upgrade_backup") {
         ensure!(
             lifecycle.rollback == "automatic_and_manual"

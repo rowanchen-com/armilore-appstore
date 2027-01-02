@@ -16,6 +16,6 @@ Enter a trusted `vendor/package` name. A package already supplied by the image u
 
 The instance records package names in `.env` and the build recipe in `.armilore-pie/Dockerfile`. Docker receives only the recipe as build context. Compose switches to `armilore-php-<instance>:<version>-fpm` through its generated override. Changing packages recreates the container and can briefly interrupt requests. Removing the last package switches back to the base image. Failed validation restores the previous configuration and image. Keep the local image for offline recovery.
 
-## Configuration and upgrades
+## Configuration and rebuilds
 
-The workbench edits `conf/php.ini` and `conf/php-fpm.d/www.conf`. Inspect `logs/php-fpm.log` for errors. When upgrading an instance that predates the extension catalog, refresh its Compose template to add the extension mount. Upgrades keep your configuration and rebuild custom packages for the target image. Check compatibility before switching versions. For migration, install a second instance and switch the site's runtime before removing the old instance.
+The workbench edits `conf/php.ini` and `conf/php-fpm.d/www.conf`. Inspect `logs/php-fpm.log` for errors. Every update requires a reviewed container rebuild, including patch releases. Rebuilding keeps your configuration and rebuilds custom packages for the target image. For a different major or minor version, install a parallel runtime, check extension compatibility and switch the site before removing the old instance.

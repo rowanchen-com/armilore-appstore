@@ -11,6 +11,7 @@ compatibility:
 lifecycle:
   verify: running
   rollback: automatic_and_manual
+  upgrade_scope: series
 homepage: "https://www.php.net/"
 description: {"zh-CN":"PHP-FPM 预装常用扩展、Composer 和 PIE。各版本独立运行，通过 Unix 套接字接入网站。","en":"Run PHP-FPM versions side by side over Unix sockets. Includes common extensions, Composer and PIE."}
 capabilities: [container, container.rebuild, runtime.fastcgi, runtime.extensions]
@@ -232,8 +233,7 @@ actions:
   - id: install
     label: {"zh-CN":"安装","en":"Install"}
     fields:
-      - &tag
-        key: tag
+      - key: tag
         label: {"zh-CN":"镜像版本","en":"Image version"}
         type: select
         choices: catalog/versions
@@ -257,11 +257,6 @@ actions:
     destructive: true
     fields:
       - *extension
-  - id: upgrade
-    label: {"zh-CN":"更新镜像","en":"Upgrade image"}
-    destructive: true
-    fields:
-      - *tag
   - id: rollback
     label: {"zh-CN":"回退版本","en":"Roll back"}
     destructive: true
